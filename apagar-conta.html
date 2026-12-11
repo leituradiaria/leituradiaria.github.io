@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://cyoykjtcjsokubqpqyow.supabase.co; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Apagar a conta · Leitura Diária</title>
+<meta name="description" content="Como apagar a sua conta da Leitura Diária e todos os seus dados.">
+<meta name="theme-color" content="#140e08">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .box{border:1px solid rgba(232,180,92,.25);border-radius:16px;padding:18px;margin:18px 0;background:rgba(255,255,255,.03)}
+  .box label{display:block;font-weight:700;margin:12px 0 6px}
+  .box input,.box textarea{width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:inherit;font:inherit}
+  .box textarea{min-height:80px}
+  .box button{margin-top:14px;min-height:46px;padding:0 18px;border-radius:999px;border:0;font:inherit;font-weight:900;cursor:pointer;background:#E8B45C;color:#1a1208}
+  .box button.danger{background:#e5484d;color:#fff}
+  .box button.alt{background:transparent;color:inherit;border:1px solid rgba(255,255,255,.3)}
+  .msg{margin-top:12px;min-height:1.2em}
+  .msg.err{color:#ff8a8a}.msg.ok{color:#9be29b}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap legal">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">Leitura Diária</a>
+  <h1>Apagar a conta</h1>
+  <p>Pode apagar a sua conta da Leitura Diária e todos os dados ligados a ela em qualquer momento. Não é preciso ter a app instalada.</p>
+
+  <h2>O que é apagado</h2>
+  <ul>
+    <li>A conta (email, nome, @, foto, bio e data de nascimento).</li>
+    <li>A estante, as páginas lidas, as notas, as críticas, as conquistas, os comentários, os gostos e quem segue.</li>
+  </ul>
+  <p>É tudo apagado de imediato e para sempre; não guardamos cópias. Os códigos de recompensa que já tenha recebido deixam de estar ligados a si.</p>
+
+  <h2>Na app</h2>
+  <p>Abra a Leitura Diária → <b>Perfil</b> → <b>Apagar a minha conta</b>, e escreva APAGAR para confirmar.</p>
+
+  <h2>Aqui no site</h2>
+  <div class="box" id="login">
+    <p style="margin-top:0">Entre com a mesma conta que usa na app.</p>
+    <button type="button" class="alt" id="google">Entrar com o Google</button>
+    <form id="pform" novalidate>
+      <label for="em">Email</label><input id="em" type="email" autocomplete="email" required>
+      <label for="pw">Palavra-passe</label><input id="pw" type="password" autocomplete="current-password" required>
+      <button type="submit">Entrar</button>
+    </form>
+    <div class="msg" id="lmsg" role="alert"></div>
+  </div>
+  <div class="box" id="confirm" hidden>
+    <p style="margin-top:0">Entrou como <b id="who"></b>. Para apagar a conta e todos os dados, escreva <b>APAGAR</b>.</p>
+    <label for="cf">Confirmação</label><input id="cf" autocomplete="off" autocapitalize="characters">
+    <button type="button" class="danger" id="del">Apagar a minha conta</button>
+    <div class="msg" id="cmsg" role="alert"></div>
+  </div>
+
+  <h2>Não consegue entrar?</h2>
+  <p>Envie-nos o pedido e apagamos a conta manualmente no prazo de 30 dias. Usamos o email só para confirmar que a conta é sua.</p>
+  <div class="box">
+    <form id="rform" novalidate>
+      <label for="rem">Email da conta</label><input id="rem" type="email" autocomplete="email" required>
+      <label for="rh">O seu @ na app <span class="dim">(opcional)</span></label><input id="rh" autocomplete="off" maxlength="40">
+      <label for="rn">Notas <span class="dim">(opcional)</span></label><textarea id="rn" maxlength="500"></textarea>
+      <button type="submit">Enviar pedido</button>
+    </form>
+    <div class="msg" id="rmsg" role="alert"></div>
+  </div>
+  <p class="dim sm">Mais informação na <a href="privacidade.html">Política de privacidade</a>.</p>
+</main>
+<script>
+(() => {
+  const SUPA = 'https://cyoykjtcjsokubqpqyow.supabase.co', KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN5b3lranRjanNva3VicXBxeW93Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NTU3NjQsImV4cCI6MjExMjQzMTc2NH0.W7iAezuyjQqlDUrnWKH04uuuV98O5c-AqvUwCSie2IY', HERE = location.origin + location.pathname;
+  const $ = id => document.getElementById(id);
+  const say = (id, t, ok) => { const m = $(id); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); };
+  let token = null;
+  async function show(t) {
+    const r = await fetch(SUPA + '/auth/v1/user', {headers: {apikey: KEY, Authorization: 'Bearer ' + t}});
+    if (!r.ok) return say('lmsg', 'A sessão expirou. Entre de novo.');
+    const u = await r.json(); token = t; $('who').textContent = u.email || 'a sua conta';
+    $('login').hidden = true; $('confirm').hidden = false; $('cf').focus();
+  }
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('access_token')) { history.replaceState(null, '', HERE); show(h.get('access_token')); }
+  else if (h.get('error_description')) say('lmsg', 'Não foi possível entrar com o Google: ' + h.get('error_description'));
+  $('google').onclick = () => { location.href = SUPA + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(HERE); };
+  $('pform').onsubmit = async e => { e.preventDefault();
+    const email = $('em').value.trim(), password = $('pw').value;
+    if (!email || !password) return say('lmsg', 'Escreva o email e a palavra-passe.');
+    try {
+      const r = await fetch(SUPA + '/auth/v1/token?grant_type=password', {method: 'POST', headers: {apikey: KEY, 'Content-Type': 'application/json'}, body: JSON.stringify({email, password})});
+      const j = await r.json(); if (!r.ok) return say('lmsg', 'Email ou palavra-passe errados.');
+      show(j.access_token);
+    } catch (x) { say('lmsg', 'Sem ligação. Tente de novo.'); }
+  };
+  $('del').onclick = async () => {
+    if ($('cf').value.trim().toUpperCase() !== 'APAGAR') return say('cmsg', 'Escreva APAGAR para confirmar.');
+    $('del').disabled = true;
+    try {
+      const r = await fetch(SUPA + '/rest/v1/rpc/delete_my_account', {method: 'POST', headers: {apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok) { $('del').disabled = false; return say('cmsg', 'Não foi possível apagar a conta agora. Tente de novo.'); }
+      token = null; $('cf').value = ''; say('cmsg', 'A sua conta e todos os seus dados foram apagados.', true);
+    } catch (x) { $('del').disabled = false; say('cmsg', 'Sem ligação. Tente de novo.'); }
+  };
+  $('rform').onsubmit = async e => { e.preventDefault();
+    const email = $('rem').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('rmsg', 'Escreva um email válido.');
+    try {
+      const r = await fetch(SUPA + '/rest/v1/deletion_requests', {method: 'POST', headers: {apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'},
+        body: JSON.stringify({email, handle: $('rh').value.trim().replace(/^@/, '') || null, note: $('rn').value.trim() || null})});
+      if (!r.ok) return say('rmsg', 'Não foi possível enviar o pedido. Tente de novo.');
+      $('rform').reset(); say('rmsg', 'Pedido recebido. A conta será apagada no prazo de 30 dias.', true);
+    } catch (x) { say('rmsg', 'Sem ligação. Tente de novo.'); }
+  };
+})();
+</script>
+</body>
+</html>
