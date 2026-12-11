@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src https://cyoykjtcjsokubqpqyow.supabase.co https://itunes.apple.com; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Perfil de leitor · Leitura Diária</title>
+<meta name="description" content="Veja o que este leitor anda a ler e siga-o na Leitura Diária.">
+<meta name="theme-color" content="#140e08">
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="Leitura Diária">
+<meta property="og:title" content="Siga-me na Leitura Diária 📚">
+<meta property="og:description" content="Veja o que ando a ler, as minhas notas e a minha estante.">
+<meta property="og:image" content="https://leituradiaria.github.io/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="wrap">
+  <a class="brand" href="../"><img src="../icon.svg" alt="" width="26" height="26">Leitura Diária</a>
+  <section class="card center" id="card" style="margin-top:26px" aria-live="polite">
+    <div class="av sk" aria-hidden="true"></div>
+    <div class="sk" style="height:30px;width:60%;margin:18px auto 8px"></div>
+    <div class="sk" style="height:18px;width:35%;margin:0 auto"></div>
+  </section>
+  <div class="stack">
+    <a class="btn gold" id="open" href="../">Abrir o perfil na app</a>
+    <a class="btn line" id="dl" href="https://github.com/leituradiaria/leituradiaria.github.io/releases/latest/download/LeituraDiaria.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Ainda não tenho a app: instalar</a>
+  </div>
+  <section class="card center" id="invite" style="margin-top:18px" hidden>
+    <div class="dim sm">Ao criar conta, use o código de convite</div>
+    <div class="code" id="code"></div>
+    <div class="dim sm">e ficam logo ligados.</div>
+  </section>
+  <p class="note center" id="ios" hidden>Por agora, a Leitura Diária só está disponível para Android.</p>
+  <footer><a href="../">Saiba mais sobre a Leitura Diária</a></footer>
+</main>
+<script>
+const SB = 'https://cyoykjtcjsokubqpqyow.supabase.co', KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN5b3lranRjanNva3VicXBxeW93Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NTU3NjQsImV4cCI6MjExMjQzMTc2NH0.W7iAezuyjQqlDUrnWKH04uuuV98O5c-AqvUwCSie2IY';
+const qs = new URLSearchParams(location.search);
+const h = String(qs.get('h') || '').toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 24);
+const code = String(qs.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const ua = navigator.userAgent, android = /android/i.test(ua);
+const fallback = location.origin + location.pathname.replace(/u\/(index\.html)?$/, '');
+const open = document.getElementById('open');
+if (h) {
+  open.href = android ? 'intent://u/' + h + '#Intent;scheme=leituradiaria;package=pt.bruno.leituradiaria;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end' : 'leituradiaria://u/' + h;
+} else open.hidden = true;
+if (!android) open.hidden = true;
+if (/iphone|ipad|ipod/i.test(ua)) document.getElementById('ios').hidden = false;
+if (code) { document.getElementById('invite').hidden = false; document.getElementById('code').textContent = code; }
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const safeImg = u => typeof u === 'string' && (/^https:\/\//.test(u) || /^data:image\/(png|jpe?g|webp);base64,/.test(u)) ? u : '';
+function covers(list){ const g = el('div', 'covers'); (list || []).forEach(b => { const c = el('div', 'cv'); const src = safeImg(b.cover_url);
+  c.appendChild(el('span', '', b.title || '')); const put = u => { const i = new Image(); i.alt = b.title || ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => i.remove(); i.src = u; c.appendChild(i); };
+    if (src) put(src); else findCover(b).then(u => u && put(u)); g.appendChild(c); }); return g; }
+async function findCover(b){ const term = encodeURIComponent((String(b.title || '').split(':')[0] + ' ' + String(b.author || '').split(',')[0]).trim());
+  for (const cc of ['pt', 'us']) { try { const r = await fetch('https://itunes.apple.com/search?media=ebook&limit=1&country=' + cc + '&term=' + term); const j = await r.json(); const u = j.results && j.results[0] && j.results[0].artworkUrl100; if (u) return u.replace(/100x100bb/, '600x900bb'); } catch (e) {} } return ''; }
+async function load(){
+  const card = document.getElementById('card');
+  if (!h) { card.replaceChildren(el('h2', '', 'Perfil não indicado'), el('p', 'dim', 'Este link não tem o @ do leitor.')); return; }
+  let p = null;
+  try { const r = await fetch(SB + '/rest/v1/rpc/public_profile', {method:'POST', headers:{apikey:KEY, Authorization:'Bearer ' + KEY, 'Content-Type':'application/json'}, body:JSON.stringify({h})}); if (r.ok) p = await r.json(); } catch (e) {}
+  if (!p) { card.replaceChildren(el('h2', '', '@' + h), el('p', 'dim', 'Não encontrámos este leitor. Pode ter mudado de @.')); return; }
+  document.title = (p.name || '@' + p.handle) + ' · Leitura Diária';
+  const kids = [];
+  const pic = safeImg(p.avatar_url);
+  if (pic) { const i = new Image(); i.className = 'av'; i.alt = ''; i.width = 96; i.height = 96; i.referrerPolicy = 'no-referrer'; i.src = pic; kids.push(i); }
+  else { const a = el('div', 'av', String(p.name || p.handle).split(/\s+/).map(w => w[0] || '').slice(0, 2).join('').toUpperCase()); a.style.background = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#6e1a2e'; kids.push(a); }
+  const n = el('h2', '', p.name || ''); n.style.marginTop = '16px'; kids.push(n);
+  kids.push(el('div', 'handle', '@' + p.handle));
+  if (p.bio) { const b = el('p', 'dim', p.bio); b.style.margin = '12px 0 0'; kids.push(b); }
+  const st = el('div', 'stat'); st.append(el('b', '', String(p.read || 0)), el('span', 'dim', (p.read == 1 ? 'livro lido' : 'livros lidos'))); kids.push(st);
+  card.replaceChildren(...kids);
+  const left = el('div'); left.style.textAlign = 'left';
+  if (p.reading && p.reading.length) { const s = el('div', 'sec'); s.append(el('h3', '', 'A ler agora'), covers(p.reading)); left.appendChild(s); }
+  if (p.recent && p.recent.length) { const s = el('div', 'sec'); s.append(el('h3', '', 'Lidos recentemente'), covers(p.recent)); left.appendChild(s); }
+  if (left.children.length) card.appendChild(left);
+  open.textContent = 'Seguir @' + p.handle + ' na app';
+}
+load();
+</script>
+</body>
+</html>
