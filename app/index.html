@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="93">
+<meta name="ld-web" content="94">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -962,6 +962,7 @@ function Supa(url, key){
         this.snap = {id:lid, profile:(D.profiles || []).find(p => p.id === lid) || null, shelves:mine('shelves'), reviews:mine('reviews'), reading_logs:mine('reading_logs'), user_badges:mine('user_badges'), ptotal:(D.ptotal || {})[lid] || null};
         const ids = new Set(this.snap.shelves.map(x => x.book_id).concat(this.snap.reviews.map(x => x.book_id))); this.snap.books = (D.books || []).filter(b => ids.has(b.id)); }
       sb = window.supabase.createClient(url, key, {auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce',detectSessionInUrl:!A}});
+      coverSb = sb; loadSharedCovers();
       upsertSeedBooks();
       const {data} = await sb.auth.getSession();
       if (data && data.session) { await this.pull(data.session.user.id); this.readBirth(data.session.user); }
@@ -1312,8 +1313,13 @@ const sugg = {}; // id do livro -> {busy, serie, autor, parecidos}
 const SUBJ_SKIP = /^(fiction|ficção|ficcao|general|literature|novel|novels|romance|english|american|accessible book|protected daisy|in library|large type|reading level|nyt|new york times|open library|lending library|long now|translations?|portuguese|literatura|ficção (portuguesa|brasileira)|fiction, general|juvenile|young adult fiction|children)/i;
 const baseTitle = t => norm(String(t || '').split(':')[0]).replace(/\b(vol|volume|livro|book|parte|part|tomo|n)\b.*$/, '').replace(/\b\d+\b/g, '').trim();
 const volNum = t => { const m = String(t || '').match(/(?:vol(?:ume)?\.?|livro|book|parte|part|tomo|#|n\.?º?)\s*(\d+)/i) || String(t || '').match(/\b(\d{1,2})\s*$/); return m ? +m[1] : 0; };
+const SG_KEY = 'ld-sugg'; let SG = {}; try { SG = JSON.parse(localStorage.getItem(SG_KEY) || '{}'); } catch (e) {}
+const slim = x => ({id:x.id, title:x.title, author:x.author, year:x.year, pages:x.pages, genres:x.genres || [], cover_url:x.cover_url || '', isbn:x.isbn || '', source:x.source, series_id:x.series_id, series_n:x.series_n, mature:x.mature, description:String(x.description || '').slice(0, 600)});
+function sgSave(id, S){ try { SG[id] = {at:Date.now(), serie:S.serie.map(slim), autor:S.autor.map(slim), parecidos:S.parecidos.map(slim)}; const k = Object.keys(SG); if (k.length > 150) k.sort((x, y) => SG[x].at - SG[y].at).slice(0, k.length - 150).forEach(x => delete SG[x]); localStorage.setItem(SG_KEY, JSON.stringify(SG)); } catch (e) {} }
 function loadSugg(b){
-  if (!b || sugg[b.id]) return; const S = sugg[b.id] = {busy:true, serie:[], autor:[], parecidos:[]};
+  if (!b || sugg[b.id]) return;
+  const c = SG[b.id]; if (c && Date.now() - c.at < 5 * 864e5) { const S = sugg[b.id] = {busy:false, serie:c.serie, autor:c.autor, parecidos:c.parecidos}; [].concat(S.serie, S.autor, S.parecidos).forEach(x => { remote[x.id] = remote[x.id] || x; if (x.cover_url) warm(x.cover_url); }); return; }
+  const S = sugg[b.id] = {busy:true, serie:[], autor:[], parecidos:[]};
   const t = String(b.title || '').split(':')[0].trim(), a = String(b.author || '').split(',')[0].trim(), mine = norm(b.title), base = baseTitle(b.title);
   const seen = new Set([mine]), keep = x => { const k = norm(x.title); if (!x.title || seen.has(k) || (b.isbn && x.isbn === b.isbn)) return false; seen.add(k); remote[x.id] = remote[x.id] || x; return true; };
   const local = D.books.filter(x => x.id !== b.id && a && norm(x.author).includes(norm(a)));
@@ -1357,12 +1363,12 @@ function loadSugg(b){
     const pick = subjects.filter(s => count[s] >= minHits).sort((x, y) => count[y] - count[x] || (BROAD.test(x) ? 1 : 0) - (BROAD.test(y) ? 1 : 0)).slice(0, 3);
     const lists = [], fic = ' subject:fiction';
     if (pick.length > 1) lists.push(await searchOpenLibrary('subject:"' + pick[0] + '" subject:"' + pick[1] + '"' + fic).catch(() => []));
-    for (const s of pick) { lists.push(await searchOpenLibrary('subject:"' + s + '"' + fic + ' language:por').catch(() => [])); if (lists.flat().length < 12) lists.push(await searchOpenLibrary('subject:"' + s + '"' + fic).catch(() => [])); }
+    (await Promise.all(pick.map(s => Promise.all([searchOpenLibrary('subject:"' + s + '"' + fic + ' language:por').catch(() => []), searchOpenLibrary('subject:"' + s + '"' + fic).catch(() => [])])))).forEach(([pt, all]) => { lists.push(pt); if (lists.flat().length < 12) lists.push(all); });
     let sim = lists.flat();
     if (!sim.length && (b.genres || []).length) { const GEN = /^(\+18|fic[cç][aã]o|fiction|literatura|romance|livros?|geral|general|ficci[oó]n)$/i; sim = D.books.filter(x => x.id !== b.id && (x.genres || []).some(g => !GEN.test(g) && (b.genres || []).includes(g))); }
     const perAuthor = {};
     S.parecidos = sim.filter(x => { const k = norm(String(x.author || '').split(',')[0]); if (a && k.includes(norm(a))) return false; if ((perAuthor[k] = (perAuthor[k] || 0) + 1) > 2) return false; return keep(x); }).slice(0, 14);
-    S.busy = false;
+    S.busy = false; sgSave(b.id, S); [].concat(S.serie, S.autor, S.parecidos).forEach(x => { const u = x.cover_url || CC[ccKey(x)]; if (u) warm(u); });
     if (openBookId === b.id) { const el = $('#sugg'); if (el) el.innerHTML = suggHtml(b); }
     if (route === 'inicio' && !openBookId) render();
   })().catch(() => { S.busy = false; });
@@ -1439,8 +1445,17 @@ function gen(b){ let h = 0; for (const c of String(b.title)) h = (h * 31 + c.cha
 const coverQ = [], coverWait = new Set(); let coverRun = 0;
 const CC_KEY = 'ld-covers', ccKey = b => normT(String(b.title || '').split(':')[0]) + '|' + normT(String(b.author || '').split(',')[0]);
 let CC = {}; try { CC = JSON.parse(localStorage.getItem(CC_KEY) || '{}'); } catch (e) {}
+let coverSb = null;
+function loadSharedCovers(){ const last = +localStorage.getItem('ld-covers-at') || 0; if (!coverSb || Date.now() - last < 2 * 3600e3) { warmVisible(); return; }
+  coverSb.from('covers').select('k,url').order('at', {ascending:false}).limit(10000).then(({data}) => { if (!data) return; data.forEach(r => { if (!CC[r.k]) CC[r.k] = r.url; }); ccSave(); localStorage.setItem('ld-covers-at', String(Date.now())); fillCovers(); warmVisible(); }, () => {}); }
+function shareCover(b, url){ if (coverSb && ME && url) coverSb.from('covers').upsert({k:ccKey(b), url, at:new Date().toISOString()}).then(() => {}, () => {}); }
+// Pré-carrega as imagens: quando a capa aparece no ecrã, já está no cache do telemóvel.
+const warmed = new Set(); function warm(u){ if (!u || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
+function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.querySelector('img')) return; const b = book(el.dataset.cb) || remote[el.dataset.cb]; if (b && !b.cover_url && CC[ccKey(b)]) el.outerHTML = cover(b, el.getAttribute('style')); }); }
+function warmVisible(){ const go = () => { const h = D.hot4 || {}; [].concat(h.hot || [], h.fresh || [], (D.books || []).slice(0, 200)).forEach(b => { if (!b) return; const u = b.cover_url || CC[ccKey(b)]; if (u) warm(u); }); };
+  (window.requestIdleCallback || setTimeout)(go, 300); }
 let ccT = 0; function ccSave(){ clearTimeout(ccT); ccT = setTimeout(() => { try { const k = Object.keys(CC); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete CC[x]); localStorage.setItem(CC_KEY, JSON.stringify(CC)); } catch (e) {} }, 800); }
-function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; return; } } if (b && b.noCover && (!b.btTried || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); coverQ.push(b); pumpCovers(); }
+function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (!b.btTried || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); coverQ.push(b); pumpCovers(); }
 function pumpCovers(){ while (coverRun < 10 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
 /* A capa só é aceite se o título bater certo (ex.: "Duna" não pode ficar com a capa de "Imperador Deus de Duna").
    Primeiro a edição portuguesa na Open Library, depois o Google Books. */
@@ -1468,7 +1483,7 @@ async function findCover(b){
     const x = (j.items || []).find(x => x.cover && ((b.isbn && x.isbn === b.isbn) || titleOk(x.title, t))); if (x) url = x.cover; } catch (e) {}
   b.btTried = 1;
   if (!url && !answered) { coverWait.delete(b.id); return; } // sem rede: volta a tentar mais tarde
-  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; CC[ccKey(b)] = url; ccSave(); } else { b.noCover = true; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
+  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; CC[ccKey(b)] = url; ccSave(); shareCover(b, url); warm(url); } else { b.noCover = true; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
   if (book(b.id)) saveDevice();
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); });
 }
