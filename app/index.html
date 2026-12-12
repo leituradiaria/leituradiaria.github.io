@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="103">
+<meta name="ld-web" content="104">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -966,10 +966,14 @@ function Supa(url, key){
         this.snap = {id:lid, profile:(D.profiles || []).find(p => p.id === lid) || null, shelves:mine('shelves'), reviews:mine('reviews'), reading_logs:mine('reading_logs'), user_badges:mine('user_badges'), ptotal:(D.ptotal || {})[lid] || null};
         const ids = new Set(this.snap.shelves.map(x => x.book_id).concat(this.snap.reviews.map(x => x.book_id))); this.snap.books = (D.books || []).filter(b => ids.has(b.id)); }
       sb = window.supabase.createClient(url, key, {auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce',detectSessionInUrl:!A}});
-      coverSb = sb; loadSharedCovers();
+      setTimeout(() => { coverSb = sb; loadSharedCovers(); }, 0); // depois de o script acabar de carregar (evita usar variáveis ainda não criadas)
       upsertSeedBooks();
       const {data} = await sb.auth.getSession();
-      if (data && data.session) { await this.pull(data.session.user.id); this.readBirth(data.session.user); }
+      if (data && data.session) { const uid = data.session.user.id;
+        try { await this.pull(uid); }
+        catch (e) { ME = profile(uid) || null; if (!ME) throw e; // sem rede: abre com o que está guardado no telemóvel e volta a tentar
+          const again = () => this.pull(uid).then(() => render()).catch(() => setTimeout(again, 15000)); setTimeout(again, 5000); }
+        this.readBirth(data.session.user); }
     },
     async pull(uid){
       // Carrega o essencial para o cache. Para uma comunidade grande, troque por consultas paginadas.
@@ -1521,7 +1525,7 @@ function gen(b){ let h = 0; for (const c of String(b.title)) h = (h * 31 + c.cha
 const coverQ = [], coverWait = new Set(); let coverRun = 0;
 const CC_KEY = 'ld-covers', ccKey = b => normT(String(b.title || '').split(':')[0]) + '|' + normT(String(b.author || '').split(',')[0]);
 let CC = {}; try { CC = JSON.parse(localStorage.getItem(CC_KEY) || '{}'); } catch (e) {}
-let coverSb = null;
+var coverSb = null;
 function loadSharedCovers(){ const last = +localStorage.getItem('ld-covers-at') || 0; if (!coverSb || Date.now() - last < 2 * 3600e3) { warmVisible(); return; }
   coverSb.from('covers').select('k,url').order('at', {ascending:false}).limit(10000).then(({data}) => { if (!data) return; data.forEach(r => { if (!CC[r.k]) CC[r.k] = r.url; }); ccSave(); localStorage.setItem('ld-covers-at', String(Date.now())); fillCovers(); warmVisible(); }, () => {}); }
 function shareCover(b, url){ if (coverSb && ME && url) coverSb.from('covers').upsert({k:ccKey(b), url, at:new Date().toISOString()}).then(() => {}, () => {}); }
@@ -1529,7 +1533,7 @@ function shareCover(b, url){ if (coverSb && ME && url) coverSb.from('covers').up
 const warmed = new Set(); function warm(u){ if (!u || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
 function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.querySelector('img')) return; const b = book(el.dataset.cb) || remote[el.dataset.cb]; if (b && !b.cover_url && CC[ccKey(b)]) el.outerHTML = cover(b, el.getAttribute('style')); }); }
 function warmVisible(){ const go = () => { const h = D.hot4 || {}; [].concat(h.hot || [], h.fresh || [], (D.books || []).slice(0, 200)).forEach(b => { if (!b) return; const u = b.cover_url || CC[ccKey(b)]; if (u) warm(u); }); };
-  (window.requestIdleCallback || setTimeout)(go, 300); }
+  if (window.requestIdleCallback) requestIdleCallback(go, {timeout:1500}); else setTimeout(go, 300); }
 let ccT = 0; function ccSave(){ clearTimeout(ccT); ccT = setTimeout(() => { try { const k = Object.keys(CC); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete CC[x]); localStorage.setItem(CC_KEY, JSON.stringify(CC)); } catch (e) {} }, 800); }
 function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (!b.btTried || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); coverQ.push(b); pumpCovers(); }
 function pumpCovers(){ while (coverRun < 10 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
@@ -1676,7 +1680,7 @@ function viewExplorar(){
       '<span class="htx"><span class="hbadge">Nº ' + (i + 1) + ' em Portugal' + (isEnEd(b) ? ' · em inglês' : '') + '</span><b>' + esc(b.title) + '</b><span class="hau">' + esc(b.author) + (b.year ? ' · ' + b.year : '') + '</span><span class="hcta">Ver livro ' + ic('chev', 2) + '</span></span></span></button>';
     const featCard = b => '<button class="fcard" data-act="book" data-id="' + esc(b.id) + '">' + cover(b) + '<div><div class="gn">' + esc([genreOf(b) || 'Novidade', lgTag(b)].filter(Boolean).join(' · ')) + '</div><b>' + esc(b.title) + '</b><div class="sm dim">' + esc(b.author) + '</div><p>' + (b.year === YEAR ? 'Novidade de ' + YEAR + '. Um dos lançamentos mais lidos do ano.' : 'Lançado em ' + b.year + ' e entre os mais lidos desde então.') + '</p></div></button>';
     body = (hot.length ? '<section class="sec"><header><h2>Em alta em Portugal</h2><span class="dim sm">' + (hot[0] && hot[0].source === 'Apple Books' ? 'top Apple Books · hoje' : 'atualizado hoje') + '</span></header><div class="hero">' + hot.slice(0, 5).map(heroCard).join('') + '</div></section>' +
-        row('Top 20 do momento', 'os mais lidos agora', hot.slice(5).map((b, i) => bk(b, '<div class="a"><b class="rank">' + (i + 6) + '</b> ' + esc(b.author) + '</div>')))
+        row('Top 20 do momento', 'os mais lidos agora', hot.map((b, i) => bk(b, '<div class="a"><b class="rank">' + (i + 1) + '</b> ' + esc(b.author) + '</div>')))
         : T === null ? '<section class="sec"><header><h2>Em alta em Portugal</h2><span class="dim sm">a carregar…</span></header><div class="hero"><div class="hcard sk"></div><div class="hcard sk"></div></div></section>' : '') +
       (feat.length ? '<section class="sec"><header><h2>Destaques</h2><span class="dim sm">lançamentos ' + (YEAR - 1) + '–' + YEAR + '</span></header><div class="shelfrow feat">' + feat.map(featCard).join('') + '</div></section>' : '') +
       row('Recomendados', 'com base nos seus gostos', recs.filter(x => (x.b.year || 0) >= 2010).map(x => bk(x.b, '<div class="a" title="' + esc(x.why) + '">' + esc(x.why) + '</div>'))) +
@@ -1796,7 +1800,7 @@ function viewAuth(){
     '<label class="f" for="ap">Palavra-passe</label><input class="in" id="ap" name="password" type="password" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" required minlength="6" placeholder="' + (reg ? 'Maiúsculas, números e símbolos' : '') + '">' +
     (reg ? '<p class="sm dim" style="margin:14px 0 0">Ao criar conta, aceita os <a href="' + SITE + '/termos.html" data-act="url">Termos de utilização</a> e a <a href="' + SITE + '/privacidade.html" data-act="url">Política de privacidade</a>. Se tem menos de 13 anos, peça a um dos pais para o ajudar a criar a conta.</p>' : '') +
     '<div class="err" id="aerr">' + esc(ui.authErr) + '</div><button class="btn" id="asub">' + (reg ? 'Criar conta' : 'Entrar') + '</button>' +
-    (!live ? '<button type="button" class="btn ghost" data-act="demo">Experimentar com a conta de demonstração</button><p class="note">Modo local: as contas ficam só neste aparelho. Ligue o Supabase no perfil para contas reais.</p>' : '') + '</form></div>';
+    (!live ? (SUPABASE_URL ? '<p class="note" style="color:var(--bad,#e5867a)">Sem ligação ao servidor. Verifique a internet e toque em «Tentar de novo».</p><button type="button" class="btn ghost" style="width:100%" data-act="reload">Tentar de novo</button>' : '<button type="button" class="btn ghost" data-act="demo">Experimentar com a conta de demonstração</button><p class="note">Modo local: as contas ficam só neste aparelho. Ligue o Supabase no perfil para contas reais.</p>') : '') + '</form></div>';
 }
 
 /* ---------- Folhas ---------- */
@@ -2742,6 +2746,7 @@ document.addEventListener('click', async e => {
     case 'logout': await backend.signOut(); closeSheet(); location.hash = ''; render(); break;
     case 'authtab': ui.authTab = v; ui.authErr = ''; render(); break;
     case 'google': try { el.disabled = true; await backend.google(); if (A) toast('A abrir o Google… escolha a sua conta e volte ao app.'); } catch (err) { ui.authErr = 'Não foi possível abrir o Google: ' + err.message; render(); } break;
+    case 'reload': location.reload(); break;
     case 'demo': try { await Local.signIn(DEMO.email, DEMO.pass); syncBadgesSilently(); route = 'inicio'; render(); } catch (err) { ui.authErr = err.message; render(); } break;
     case 'scan': { const f = $('#scanf'); f.value = ''; f.click(); break; }
     case 'pdf': exportPdf(+v || YEAR); break;
@@ -2847,7 +2852,8 @@ window.__ldCallback = () => {}; window.__ldRefresh = () => render(); window.__ld
   else if (saved && Array.isArray(saved.books) && saved.books.length) D.legacy = {books:saved.books, entries:saved.entries || [], sources:saved.sources || [], settings:saved.settings || {}};
   const url = (D.config && D.config.url) || SUPABASE_URL, key = (D.config && D.config.key) || SUPABASE_ANON_KEY;
   backend = Local;
-  if (url && key) { try { const s = Supa(url, key); await s.init(); backend = s; } catch (err) { backend = Local; setTimeout(() => toast('Sem ligação ao Supabase. A usar o modo local.'), 300); } }
+  if (url && key) { for (let i = 0; i < 3 && backend === Local; i++) { try { const s = Supa(url, key); await s.init(); backend = s; } catch (err) { if (i < 2) await new Promise(r => setTimeout(r, 1500)); } }
+    if (backend === Local) setTimeout(() => toast('Sem ligação ao servidor. Verifique a internet.'), 300); }
   if (backend === Local) await Local.init();
   if (ME) { importLegacy(); syncBadgesSilently(); }
   go(); setTimeout(checkReminder, 1500);
