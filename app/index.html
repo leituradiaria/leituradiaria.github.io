@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="99">
+<meta name="ld-web" content="100">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -2586,6 +2586,14 @@ window.__ldUpdateReady = () => { const ask = () => { if (sheetOpen() || retroOpe
 let tt; function toast(m, undo, label){ const t = $('#toast'); t.textContent = m; t.classList.toggle('act', !!undo);
   if (undo) { const u = document.createElement('button'); u.type = 'button'; u.className = 'undo'; u.textContent = label || 'Desfazer'; u.onclick = () => { clearTimeout(tt); t.classList.remove('show', 'act'); undo(); }; t.append(' ', u); }
   t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show', 'act'), undo ? (label ? 10000 : 6000) : 2600); }
+/* Palavras-passe roubadas: compara com a lista pública do Have I Been Pwned (grátis).
+   A palavra-passe nunca sai do telemóvel: só os 5 primeiros caracteres do seu código SHA-1 são enviados (k-anonimato).
+   Sem rede ou se o serviço falhar, deixa continuar. */
+async function pwnedPass(p){ try {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(p)))].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const r = await withTimeout(fetch('https://api.pwnedpasswords.com/range/' + h.slice(0, 5), {headers:{'Add-Padding':'true'}}), 6000); if (!r.ok) return false;
+  const suf = h.slice(5); return (await r.text()).split('\n').some(l => { const [x, n] = l.trim().split(':'); return x === suf && +n > 0; });
+} catch (e) { return false; } }
 function openUrl(u){ if (A && A.openUrl) { try { A.openUrl(u); return true; } catch (e) {} } return false; }
 
 document.addEventListener('click', async e => {
@@ -2734,7 +2742,7 @@ document.addEventListener('submit', async e => {
     if (reg && !name) return err('Diga-nos o seu nome.'); const handle = reg ? handleClean($('#ah').value) : ''; if (reg && handleErr(handle)) { $('#ah').focus(); return err(handleErr(handle)); } if (reg && birthError(birth)) { $('#ab').focus(); return err(birthError(birth)); } if (!email) return err('Escreva o seu email.'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Este email não parece válido. Confirme se tem @ e domínio.'); if (pass.length < 6) return err('A palavra-passe precisa de 6 caracteres ou mais.');
     $('#asub').disabled = true; $('#asub').textContent = reg ? 'A criar conta…' : 'A entrar…';
     const invite = reg ? ($('#ai').value || '') : '';
-    try { if (reg) { await backend.signUp(email, pass, name, birth, handle); applyInvite(invite); } else await backend.signIn(email, pass); ui.authErr = ''; D.loginFail = null; importLegacy(); syncBadgesSilently(); route = 'inicio'; history.replaceState(null, '', '#inicio'); render(); afterLoginLinks(); }
+    try { if (reg) { if (await pwnedPass(pass)) throw new Error('Esta palavra-passe já apareceu em fugas de dados noutros sites. Por segurança, escolha outra.'); await backend.signUp(email, pass, name, birth, handle); applyInvite(invite); } else await backend.signIn(email, pass); ui.authErr = ''; D.loginFail = null; importLegacy(); syncBadgesSilently(); route = 'inicio'; history.replaceState(null, '', '#inicio'); render(); afterLoginLinks(); }
     catch (x) { if (!reg && /errad|invalid/i.test(x.message || '')) { const k = D.loginFail = D.loginFail || {n:0, until:0}; k.n++; if (k.n >= 3) k.until = Date.now() + Math.min(300000, 15000 * 2 ** (k.n - 3)); saveDevice(); } err(x.message || 'Algo correu mal.'); $('#asub').disabled = false; $('#asub').textContent = reg ? 'Criar conta' : 'Entrar'; }
   }
 });
