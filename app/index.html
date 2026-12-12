@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="95">
+<meta name="ld-web" content="96">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1805,18 +1805,28 @@ function aff(store, url){ const c = AFF[store]; if (!c) return url;
   if (store === 'amazon') return url + (url.includes('?') ? '&' : '?') + 'tag=' + encodeURIComponent(c);
   if (store === 'apple') return url + (url.includes('?') ? '&' : '?') + 'at=' + encodeURIComponent(c);
   return url; }
-function stores(b){
-  // As lojas (Bertrand sobretudo) recusam espaços como %20: usar "+". Título sem subtítulo nem parênteses, mais o 1.º autor.
-  const enc = t => encodeURIComponent(String(t).replace(/\s+/g, ' ').trim()).replace(/%20/g, '+');
-  const tt = String(b.title || '').split(/\s[:–—-]\s|:/)[0].replace(/\([^)]*\)|\[[^\]]*\]/g, ''), au = String(b.author || '').split(/[,;&]| e /)[0].trim().split(' ').pop(); // só o apelido: com o nome completo as lojas quase não encontram
-  const q = enc(tt + ' ' + au), k = q;
+/* Onde comprar: só as lojas onde o livro está mesmo à venda, com link direto para a página dele.
+   A função "lojas" (Supabase) procura o livro na Bertrand, Wook e Amazon e só devolve a loja se lá estiver o mesmo título do mesmo autor. */
+const SHOP_FN = BOOK_FN.replace(/\/livro$/, '/lojas'), SH_KEY = 'ld-shops';
+let SH = {}; try { SH = JSON.parse(localStorage.getItem(SH_KEY) || '{}'); } catch (e) {}
+const shopKey = b => ccKey(b) + '|' + String(b.isbn || '');
+const SHOP_INFO = {bertrand:['Bertrand','B','#00539b','Livrarias em Portugal'], wook:['Wook','W','#e30613','Livraria online'], amazon:['Amazon','a','#232f3e','Papel e Kindle']};
+function shopsHtml(b, r){
   const apId = String(b.id || '').startsWith('ap:') ? b.id.slice(3) : '';
-  const isbn = String(b.isbn || '').replace(/[^0-9X]/gi, ''), okIsbn = /^97[89]\d{10}$/.test(isbn);
-  const buy = (okIsbn ? [['Bertrand','B','#00539b',aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + isbn),'Livrarias em Portugal'],['Wook','W','#e30613',aff('wook', 'https://www.wook.pt/pesquisa?keyword=' + isbn),'Livraria online']] : [])
-    .concat([['FNAC','F','#e1a400',aff('fnac', 'https://www.fnac.pt/SearchResult/ResultList.aspx?Search=' + k),'Livros e e-books'],['Amazon','a','#232f3e',aff('amazon', 'https://www.amazon.es/s?k=' + k + '&i=stripbooks'),'Papel e Kindle']])
+  const buy = Object.keys(SHOP_INFO).filter(n => r && r[n]).map(n => { const [nm, m, c, d] = SHOP_INFO[n]; return [nm, m, c, aff(n, r[n]), d]; })
     .concat(apId ? [['Apple Books','A','#fb5c74',aff('apple', 'https://books.apple.com/pt/book/id' + apId),'E-book no iPhone, iPad e Mac']] : []);
-  const row = l => '<div class="stores">' + l.map(([n, m, c, u, d]) => '<a class="store" href="' + esc(u) + '" target="_blank" rel="noopener sponsored" data-act="url"><span class="sto" style="background:' + c + '">' + m + '</span><span><b>' + n + '</b><small>' + d + '</small></span>' + ic('ext') + '</a>').join('') + '</div>';
-  return '<section class="sec"><header><h3>Onde comprar</h3></header>' + row(buy) + '<p class="note">Os botões abrem a pesquisa deste livro em cada loja.' + (affOn() ? ' Alguns links de compra são de afiliado: se comprar através deles, a Leitura Diária pode receber uma pequena comissão, sem nenhum custo extra para si.' : '') + '</p></section>';
+  if (!r) return '<p class="dim sm" style="margin:0">A ver em que lojas este livro está à venda…</p>';
+  if (!buy.length) return '<p class="dim sm" style="margin:0">Não encontrámos este livro à venda nas lojas portuguesas.</p>';
+  return '<div class="stores">' + buy.map(([n, m, c, u, d]) => '<a class="store" href="' + esc(u) + '" target="_blank" rel="noopener sponsored" data-act="url"><span class="sto" style="background:' + c + '">' + m + '</span><span><b>' + n + '</b><small>' + d + '</small></span>' + ic('ext') + '</a>').join('') + '</div>' +
+    '<p class="note">Abre a página deste livro em cada loja.' + (affOn() ? ' Alguns links de compra são de afiliado: se comprar através deles, a Leitura Diária pode receber uma pequena comissão, sem nenhum custo extra para si.' : '') + '</p>';
+}
+function stores(b){
+  const k = shopKey(b), c = SH[k], fresh = c && Date.now() - c.at < 3 * 864e5;
+  if (!fresh) getJSON(SHOP_FN + '?t=' + encodeURIComponent(String(b.title || '')) + '&a=' + encodeURIComponent(String(b.author || '')) + '&isbn=' + encodeURIComponent(String(b.isbn || '')), 25000)
+    .then(j => { SH[k] = {at:Date.now(), r:(j && j.shops) || {}}; try { const ks = Object.keys(SH); if (ks.length > 400) ks.sort((x, y) => SH[x].at - SH[y].at).slice(0, ks.length - 400).forEach(x => delete SH[x]); localStorage.setItem(SH_KEY, JSON.stringify(SH)); } catch (e) {}
+      const el = document.querySelector('.shopbox[data-k="' + CSS.escape(k) + '"]'); if (el) el.innerHTML = shopsHtml(b, SH[k].r); })
+    .catch(() => { const el = document.querySelector('.shopbox[data-k="' + CSS.escape(k) + '"]'); if (el && !c) el.innerHTML = '<p class="dim sm" style="margin:0">Sem ligação: não foi possível ver as lojas.</p>'; });
+  return '<section class="sec"><header><h3>Onde comprar</h3></header><div class="shopbox" data-k="' + esc(k) + '">' + shopsHtml(b, c ? c.r : null) + '</div></section>';
 }
 function personSheet(id){
   const p = profile(id); if (!p) return; if (id === ME.id) { closeSheet(); location.hash = 'perfil'; return; } openPersonId = id; openBookId = null;
@@ -2044,7 +2054,7 @@ function shareBook(b){ const e = ME && entry(ME.id, b.id), r = ME && review(ME.i
   const head = (st === 'lendo' ? '📖 Estou a ler' : st === 'lido' ? '✅ Li' : st === 'quero' ? '🔖 Quero ler' : '📚 Recomendo') + ' «' + b.title + '»' + (b.author ? ', de ' + b.author : '') + '.';
   const prog = st === 'lendo' && pg ? ' Vou na página ' + pg + (tot ? ' de ' + tot : '') + '.' : '';
   const rate = r && r.rating ? '\nA minha nota: ' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) : '';
-  shareOut(head + prog + rate + '\n\nVer o livro: ' + (/^97[89]\d{10}$/.test(String(b.isbn || '')) ? aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + b.isbn) : aff('fnac', 'https://www.fnac.pt/SearchResult/ResultList.aspx?Search=' + String(k).replace(/%20/g, '+'))) + (ME ? '\n\nSegue-me na Leitura Diária: ' + profileLink(ME) : '')); }
+  shareOut(head + prog + rate + ((((SH[shopKey(b)] || {}).r) || {}).bertrand || (((SH[shopKey(b)] || {}).r) || {}).wook ? '\n\nVer o livro: ' + (SH[shopKey(b)].r.bertrand ? aff('bertrand', SH[shopKey(b)].r.bertrand) : aff('wook', SH[shopKey(b)].r.wook)) : '') + (ME ? '\n\nSegue-me na Leitura Diária: ' + profileLink(ME) : '')); }
 function shareProfile(){ const n = D.shelves.filter(x => x.user_id === ME.id && x.status === 'lido').length, now = D.shelves.filter(x => x.user_id === ME.id && x.status === 'lendo').map(x => book(x.book_id)).filter(Boolean)[0];
   shareOut('Segue-me na Leitura Diária! 📚\n\n' + ME.name + ' · @' + ME.handle + (n ? '\nJá li ' + n + (n === 1 ? ' livro' : ' livros') + ' na app.' : '') + (now ? '\nAgora estou a ler «' + now.title + '».' : '') +
     '\n\nVeja o meu perfil: ' + profileLink(ME) + '\n\nSe ainda não tem a app, instale-a por esse link e use o meu código ' + inviteCode(ME) + ' ao criar conta: ficamos logo ligados.'); }
