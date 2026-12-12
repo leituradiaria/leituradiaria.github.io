@@ -2052,7 +2052,8 @@ async function fallbackLoad(g, st, quiet){
   } catch (e) { break; }
   return n;
 }
-async function catLoad(g, quiet){
+async function catLoad(g, quiet){ try { return await catLoad1(g, quiet); } catch (e) { const st = catState[g]; if (st) { st.busy = false; st.err = true; st.auto = 0; } if (route === 'explorar' && ui.genre === g && !ui.results && !sheetOpen()) render(); } }
+async function catLoad1(g, quiet){
   const st = catState[g] = catState[g] || {items:[], page:0, total:0, busy:false, done:false, err:false};
  
   if (st.busy && Date.now() - (st.busyAt || 0) > 45e3) st.busy = false;
@@ -2073,11 +2074,11 @@ async function catLoad(g, quiet){
     if (ph === 'ano' && (end || st.page >= PER_YEAR)) { st.year--; st.page = 0; if (st.year < 2010) { st.phase = 'dec'; st.dec = 2000; } }
     else if (ph === 'dec' && (end || st.page >= 10)) { st.dec -= 10; st.page = 0; if (st.dec < 1900) st.phase = 'tudo'; }
     else if (ph === 'tudo' && !docs.length) st.done = true; // sem limite: continua enquanto a Open Library tiver livros
-  } catch (e) { if (e !== 'skip') { st.olFail = (st.olFail || 0) + 1; st.olFailAt = Date.now(); } const got = await fallbackLoad(g, st, quiet); if (!got) st.err = true; }
+  } catch (e) { if (e !== 'skip') { st.olFail = (st.olFail || 0) + 1; st.olFailAt = Date.now(); } let got = 0; try { got = await fallbackLoad(g, st, quiet); } catch (e2) {} if (!got) st.err = true; }
   st.busy = false;
   // linhas do Explorar: garantir pelo menos 14 livros (se o ano atual tiver poucos, desce mais um ano)
-  if (!st.err && !st.done && quiet && st.items.filter(visible).length < 14) return catLoad(g, quiet);
-  if (st.items.length > before) st.auto = 0; else if (!quiet && olOk && !st.err && !st.done && Date.now() - st.t0 < 20e3 && (st.auto = (st.auto || 0) + 1) < 8) return catLoad(g);
+  if (!st.err && !st.done && quiet && st.items.filter(visible).length < 14) return catLoad1(g, quiet);
+  if (st.items.length > before) st.auto = 0; else if (!quiet && olOk && !st.err && !st.done && Date.now() - st.t0 < 20e3 && (st.auto = (st.auto || 0) + 1) < 8) return catLoad1(g);
   st.auto = 0;
   if (route === 'explorar' && !ui.results && !sheetOpen() && (ui.genre === g || (!ui.genre && !quiet))) render();
 }
@@ -2098,7 +2099,8 @@ function catView(){
   if (!(D.catN || {})[g]) catCounts();
   const local = D.books.filter(b => inGroup(b, g) && visible(b) && (b.year || 0) >= 2010 && b.cover_url).sort((a, b) => avg(b.id).n - avg(a.id).n || a.title.localeCompare(b.title, 'pt'));
   const seen = new Set(local.map(b => b.title.toLowerCase())), more = st ? st.items.filter(b => visible(b) && !seen.has(b.title.toLowerCase())) : [];
-  const total = (D.catN || {})[g] || 0;
+  const total = (D.catN || {})[g] || 0; if (st && st.busy && Date.now() - (st.busyAt || 0) > 30e3) { st.busy = false; st.err = true; }
+  if (st && st.busy) { clearTimeout(catView.t); catView.t = setTimeout(() => { if (route === 'explorar' && ui.genre === g && !ui.results && !sheetOpen()) render(); }, 31e3); }
   return '<section class="sec"><header><h2>' + esc(g) + '</h2><span class="dim sm">' + (total ? fmtN(total) : 'a contar…') + '</span></header>' +
     '<p class="sm dim" style="margin:-6px 0 12px">Do mais recente para o mais antigo: primeiro os mais vendidos da Apple Books Portugal e os lançamentos de cada ano; continue a descer para ver o resto do catálogo, década a década.</p>' +
     '<div class="grid">' + (() => { let last = 0, lastS = ''; const top = more.filter(b => b.top).sort((a, b) => (a.rank || 99) - (b.rank || 99)), rec = local.concat(more.filter(b => !b.old && !b.top)).sort((a, b) => (b.year || 0) - (a.year || 0)), old = more.filter(b => b.old);
@@ -2825,7 +2827,7 @@ document.addEventListener('click', async e => {
     case 'sharebook': { const b = book(id) || remote[id]; if (b) shareBook(b); break; }
     case 'invite': inviteSheet(); break;
     case 'invitego': shareTextOut(inviteText()); break;
-    case 'catmore': if (catState[ui.genre]) { catState[ui.genre].err = false; catState[ui.genre].auto = 0; olDownAt = 0; } catLoad(ui.genre); break;
+    case 'catmore': if (catState[ui.genre]) { catState[ui.genre].err = false; catState[ui.genre].busy = false; catState[ui.genre].auto = 0; olDownAt = 0; } catLoad(ui.genre); break;
     case 'pickcat': ui.genre = v; closeSheet(); render(); scrollTo({top:0, behavior:'smooth'}); break;
     case 'genre': ui.genre = ui.genre === v ? '' : v; render(); if (ui.genre) scrollTo({top:0, behavior:'smooth'}); break;
     case 'follow': toggleFollow(id); break;
