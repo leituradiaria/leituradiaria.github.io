@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="94">
+<meta name="ld-web" content="95">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1231,8 +1231,8 @@ const getJSON = (u, ms) => { const ol = u.includes('openlibrary.org/search'); if
   return withTimeout(fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status)), ms || (ol ? 8000 : 12000)).then(j => { if (ol) olDownAt = 0; return j; }, e => { if (ol) olDownAt = Date.now(); throw e; }); }; // o tempo limite cobre a resposta inteira
 function withTimeout(p, ms){ return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]); }
 function gbCover(l){ l = l || {}; const u = l.thumbnail || l.smallThumbnail || ''; return u ? u.replace(/^http:/, 'https:').replace('&edge=curl', '') : ''; }
-async function searchGoogle(q, page){
-  const r = await withTimeout(fetch('https://www.googleapis.com/books/v1/volumes?maxResults=15&printType=books&startIndex=' + (page || 0) * 15 + '&q=' + encodeURIComponent(q)), 8000); const j = await r.json();
+async function searchGoogle(q, page, lr){
+  const r = await withTimeout(fetch('https://www.googleapis.com/books/v1/volumes?maxResults=15&printType=books&startIndex=' + (page || 0) * 15 + (lr ? '&langRestrict=' + lr : '') + '&q=' + encodeURIComponent(q)), 8000); const j = await r.json();
   return (j.items || []).map(it => { const v = it.volumeInfo || {}; const isbn = ((v.industryIdentifiers || []).find(x => x.type === 'ISBN_13') || {}).identifier || '';
     return {id:'gb:' + it.id,title:v.title + (v.subtitle ? ': ' + v.subtitle : ''),author:(v.authors || []).join(', '),year:parseInt(v.publishedDate) || null,pages:v.pageCount || 0,genres:ptGenres(v.categories),description:String(v.description || '').replace(/<[^>]+>/g, '').slice(0, 4000),series_id:(((v.seriesInfo || {}).volumeSeries || [])[0] || {}).seriesId || undefined,series_n:(((v.seriesInfo || {}).volumeSeries || [])[0] || {}).orderNumber || undefined,cover_key:'',cover_url:gbCover(v.imageLinks) || (isbn ? 'https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false' : ''),isbn,source:'Google Books',mature:v.maturityRating === 'MATURE' || undefined}; });
 }
@@ -1338,7 +1338,7 @@ function loadSugg(b){
     // 1) Mesmo autor (Google Books + Open Library). Série: mesmo seriesId no Google, título base igual,
     //    ou listada numa coleção da Open Library (ex.: "Shiver/Linger/Forever/Sinner").
     const byA = local.slice();
-    if (a) { const r = await Promise.allSettled([searchGoogle('inauthor:"' + a + '"'), searchOpenLibrary('author:"' + a + '"')]); r.forEach(x => { if (x.status === 'fulfilled') byA.push(...x.value); }); }
+    if (a) { const r = await Promise.allSettled([searchGoogle('inauthor:"' + a + '"'), searchOpenLibrary('author:"' + a + '"')].concat(lang() === 'en' ? [] : [searchGoogle('inauthor:"' + a + '"', 0, 'pt'), searchOpenLibrary('author:"' + a + '" language:por')])); r.forEach(x => { if (x.status === 'fulfilled') byA.push(...x.value); }); }
     const sets = olA.map(d => String(d.title || '')).filter(x => /\//.test(x)).map(x => x.split(/\s*\/\s*/).map(norm));
     const order = sets.find(s => s.includes(mine) || (orig && s.includes(orig))) || [];
     const authorList = byA.filter(x => keep(x) && !/\/|box set|boxed set|collection|trilogy|saga set/i.test(x.title));
@@ -1364,6 +1364,7 @@ function loadSugg(b){
     const lists = [], fic = ' subject:fiction';
     if (pick.length > 1) lists.push(await searchOpenLibrary('subject:"' + pick[0] + '" subject:"' + pick[1] + '"' + fic).catch(() => []));
     (await Promise.all(pick.map(s => Promise.all([searchOpenLibrary('subject:"' + s + '"' + fic + ' language:por').catch(() => []), searchOpenLibrary('subject:"' + s + '"' + fic).catch(() => [])])))).forEach(([pt, all]) => { lists.push(pt); if (lists.flat().length < 12) lists.push(all); });
+    if (lang() !== 'en' && pick.length) lists.unshift(...await Promise.all(pick.slice(0, 2).map(s => searchGoogle('subject:"' + s + '"', 0, 'pt').catch(() => []))));
     let sim = lists.flat();
     if (!sim.length && (b.genres || []).length) { const GEN = /^(\+18|fic[cç][aã]o|fiction|literatura|romance|livros?|geral|general|ficci[oó]n)$/i; sim = D.books.filter(x => x.id !== b.id && (x.genres || []).some(g => !GEN.test(g) && (b.genres || []).includes(g))); }
     const perAuthor = {};
@@ -1378,7 +1379,7 @@ function suggHtml(b){
   const S = sugg[b.id]; if (!S) return '';
   if (S.busy) return '<p class="dim sm" style="margin:20px 0 0">A procurar a continuação e livros parecidos…</p>';
   const a = String(b.author || '').split(',')[0].trim();
-  const html = suggRow('Continuação e série', 'pela ordem', S.serie.filter(visible)) + suggRow('Mais de ' + esc(a), '', S.autor.filter(visible)) + suggRow('Livros parecidos', 'mesmos temas', S.parecidos.filter(visible));
+  const html = suggRow('Continuação e série', 'pela ordem', S.serie.filter(listOk)) + suggRow('Mais de ' + esc(a), '', S.autor.filter(listOk)) + suggRow('Livros parecidos', 'mesmos temas', S.parecidos.filter(listOk));
   return html || '<p class="dim sm" style="margin:20px 0 0">Ainda não encontrámos sugestões para este livro.</p>';
 }
 
@@ -1514,6 +1515,12 @@ function setBirth(iso, id){ id = id || (ME && ME.id); if (!id || !iso) return; D
 const isAdultUser = () => ageOf(birthOf()) >= 18;
 const showAdult = () => isAdultUser(); // +18 automático: só pela idade indicada ao criar a conta
 const visible = b => showAdult() || !isAdult(b);
+/* Títulos em inglês: com a app em português, as listas (em alta, destaques, sugestões) só mostram edições em português.
+   Os livros da estante e as pesquisas feitas pela pessoa ficam como estão. */
+const EN_W = /\b(the|of|and|with|from|for|my|your|you|his|her|our|their|is|are|to|on|at|an|this|that|we|it|when|what|who|how|by|into|never|ever|love|heart|night|girl|boy|house|wing|kiss|story|stories|book|wife|husband|secret|secrets|game|games|king|queen|dark|lies|last|first|after|before|ends|us|me|she|he|i|was|were|be|all|one|every|between|fourth|third|black|white|red|blood|fire|shadow|shadows|bone|bones|crown|court|thorns|roses|summer|winter|days|years|life|lives|things|people|little|man|woman|women|world|war|city|light|time|home|wild|lost|found|deep|cruel|prince|princess|beautiful|perfect|lovely|dead|death|murder|killer|haunting|empire|throne|witch|god|gods|forever|always|never|storm|hate|twisted|six|five|seven|two|three|guide|essentials|maths|math|beyond|under|over|through|without|again|until|kingdom|ashes|stars|sea|moon|sun|rain|ice|iron|gold|silver|broken|fallen|rising|burn|burning|wicked|vicious|ruthless|savage|beast|monster|bride|mate|alpha|billionaire|boss|hockey|rules|playbook|wrong|right|good|bad|better|best|happy|sweet|sin|sins|devil|angel|hell|heaven|onyx|flame|flames|ember|ash|wings|sky|ocean|river|garden|road|way|tale|tales|song|songs|letters|diary|journal|club|guest|wedding|holiday|christmas|mister|mr|mrs|miss|lady|lord|duke)\b/i;
+const PT_W = /\b(o|os|as|de|do|da|dos|das|e|um|uma|que|em|no|na|nos|nas|para|com|sem|meu|minha|seu|sua|não|é|ao|à|pelo|pela|mais|quando|como|entre|sobre|ou)\b/i, PT_CH = /[ãõçáéíóúâêôà]/i;
+const looksEn = t => { t = String(t || '').split(':')[0]; return !PT_CH.test(t) && !PT_W.test(t) && EN_W.test(t); };
+const listOk = b => visible(b) && (lang() === 'en' || !looksEn(b.title));
 
 /* ---------- Ecrãs ---------- */
 const TABS = [['inicio','Início','home'],['explorar','Explorar','search'],['estante','Estante','shelf'],['numeros','Números','chart'],['perfil','Perfil','user']];
@@ -1530,7 +1537,7 @@ function nextReads(reading){
   return suggRow('A seguir a «' + esc(b.title) + '»', 'continuação da série', fresh(S.serie)) +
     suggRow('Parecidos com «' + esc(b.title) + '»', '', fresh(S.parecidos.length ? S.parecidos : S.autor));
 }
-function homeHot(){ const T = trending(), hot = ((T || {}).hot || []).filter(visible).slice(0, 10); if (!hot.length) return ''; hot.forEach(b => { remote[b.id] = remote[b.id] || b; });
+function homeHot(){ const T = trending(), hot = ((T || {}).hot || []).filter(listOk).slice(0, 10); if (!hot.length) return ''; hot.forEach(b => { remote[b.id] = remote[b.id] || b; });
   return '<section class="sec"><header><h2>Em alta em Portugal</h2><a class="more" href="#explorar">Ver top 20</a></header><div class="hero">' + hot.slice(0, 5).map((b, i) => '<button class="hcard" data-act="book" data-id="' + esc(b.id) + '" aria-label="Número ' + (i + 1) + ' em alta: ' + esc(b.title) + '"><span class="hbg" style="background-image:url(&quot;' + esc(b.cover_url) + '&quot;)"></span><span class="hin">' + cover(b, 'width:116px;flex:none') + '<span class="htx"><span class="hbadge">Nº ' + (i + 1) + ' em Portugal</span><b>' + esc(b.title) + '</b><span class="hau">' + esc(b.author) + '</span><span class="hcta">Ver livro ' + ic('chev', 2) + '</span></span></span></button>').join('') + '</div></section>'; }
 function viewInicio(){
   const h = new Date().getHours(), hi = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
@@ -1581,8 +1588,8 @@ function viewExplorar(){
     const recs = recommend(), nb = neighbours().slice(0, 8), pop = popular().slice(0, 14), tr = topRated().slice(0, 14), short = D.books.filter(b => visible(b) && b.pages && b.pages < 260).sort((a, b) => avg(b.id).v - avg(a.id).v).slice(0, 14);
     // Destaques: escolha aleatória a cada abertura da app, sem repetir os Recomendados nem livros da estante.
     const taken = new Set(recs.map(x => x.b.id).concat(shelfOf(ME.id).map(s => s.book_id)));
-    const T = trending(), hot = ((T || {}).hot || []).filter(visible).slice(0, 20), hotIds = new Set(hot.map(b => b.id));
-    const pool = ((T || {}).fresh || []).filter(b => visible(b) && !hotIds.has(b.id) && !taken.has(b.id)), feat = shuffled(pool.filter(b => b.year === YEAR), SEED).concat(shuffled(pool.filter(b => b.year !== YEAR), SEED + 1)).slice(0, 10);
+    const T = trending(), hot = ((T || {}).hot || []).filter(listOk).slice(0, 20), hotIds = new Set(hot.map(b => b.id));
+    const pool = ((T || {}).fresh || []).filter(b => listOk(b) && !hotIds.has(b.id) && !taken.has(b.id)), feat = shuffled(pool.filter(b => b.year === YEAR), SEED).concat(shuffled(pool.filter(b => b.year !== YEAR), SEED + 1)).slice(0, 10);
     hot.concat(feat).forEach(b => { remote[b.id] = remote[b.id] || b; });
     const recent = D.books.filter(b => visible(b) && b.year && b.year >= 2000).sort((a, b) => b.year - a.year).slice(0, 14);
     const byGroup = GROUPS.map(([g]) => [g, D.books.filter(b => inGroup(b, g) && visible(b)).sort((a, b) => (avg(b.id).n - avg(a.id).n) || (avg(b.id).v - avg(a.id).v))]).filter(x => x[1].length >= 3);
