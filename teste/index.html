@@ -1333,7 +1333,14 @@ function importLegacy(){
 
 /* ---------- Pesquisa: Google Books + Open Library ---------- */
 let olDownAt = 0; // a pesquisa da Open Library falha às vezes durante horas: depois de uma falha, usa logo as outras fontes durante 90 s
-const getJSON = (u, ms) => { const ol = u.includes('openlibrary.org/search'); if (ol && Date.now() - olDownAt < 90e3) return Promise.reject('oldown');
+/* A pesquisa da Apple Books aceita poucos pedidos por minuto: os pedidos passam em fila (no máximo 2 de cada vez, com um intervalo),
+   e se a Apple recusar (403/429) a app espera um minuto em vez de insistir — antes isto deixava capas e categorias vazias. */
+let apOffUntil = 0, apRun = 0, apLast = 0; const apQ = [];
+function apPump(){ while (apRun < 2 && apQ.length) { const now = Date.now(), wait = Math.max(0, apLast + 350 - now); if (wait) { setTimeout(apPump, wait); return; }
+  const [u, ms, ok, no] = apQ.shift(); if (Date.now() < apOffUntil) { no('appleoff'); continue; } apRun++; apLast = Date.now();
+  getJSON0(u, ms).then(ok, e => { if (e === 403 || e === 429 || (e && e.name === 'TypeError')) apOffUntil = Date.now() + 45e3; no(e); }).finally(() => { apRun--; apPump(); }); } }
+const getJSON = (u, ms) => /itunes\.apple\.com\/(search|lookup)/.test(u) ? (Date.now() < apOffUntil ? Promise.reject('appleoff') : new Promise((ok, no) => { apQ.push([u, ms, ok, no]); apPump(); })) : getJSON0(u, ms);
+const getJSON0 = (u, ms) => { const ol = u.includes('openlibrary.org/search'); if (ol && Date.now() - olDownAt < 90e3) return Promise.reject('oldown');
   return withTimeout(fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status)), ms || (ol ? 8000 : 12000)).then(j => { if (ol) olDownAt = 0; return j; }, e => { if (ol) olDownAt = Date.now(); throw e; }); }; // o tempo limite cobre a resposta inteira
 function withTimeout(p, ms){ return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]); }
 function gbCover(l){ l = l || {}; const u = l.thumbnail || l.smallThumbnail || ''; return u ? u.replace(/^http:/, 'https:').replace('&edge=curl', '') : ''; }
@@ -1568,19 +1575,18 @@ function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el =
 function warmVisible(){ const go = () => { const h = D.hot4 || {}; [].concat(h.hot || [], h.fresh || [], (D.books || []).slice(0, 200)).forEach(b => { if (!b) return; const u = b.cover_url || CC[ccKey(b)]; if (u) warm(u); }); };
   if (window.requestIdleCallback) requestIdleCallback(go, {timeout:1500}); else setTimeout(go, 300); }
 let ccT = 0; function ccSave(){ clearTimeout(ccT); ccT = setTimeout(() => { try { const k = Object.keys(CC); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete CC[x]); localStorage.setItem(CC_KEY, JSON.stringify(CC)); } catch (e) {} }, 800); }
-function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (!b.btTried || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); coverQ.push(b); pumpCovers(); }
-function pumpCovers(){ while (coverRun < 10 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
+function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (!b.btTried || b.ncv !== 2 || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); coverQ.push(b); pumpCovers(); }
+function pumpCovers(){ while (coverRun < 4 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
 /* A capa só é aceite se o título bater certo (ex.: "Duna" não pode ficar com a capa de "Imperador Deus de Duna").
    Primeiro a edição portuguesa na Open Library, depois o Google Books. */
 const normT = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const titleOk = (cand, t) => { const c = normT(cand).replace(/^(o|a|os|as|the) /, ''), w = normT(t).replace(/^(o|a|os|as|the) /, ''); return !!w && (c === w || c.startsWith(w + ' ')); };
 async function findCover(b){
-  const t = String(b.title || '').split(':')[0].trim(), a = String(b.author || '').split(',')[0].trim(); let url = '', answered = 0;
-  const apTry = (cc, term) => getJSON('https://itunes.apple.com/search?media=ebook&entity=ebook&country=' + cc + '&limit=10&term=' + encodeURIComponent(term), 6000).then(j => { answered++;
+  const t = String(b.title || '').split(':')[0].trim(), a = String(b.author || '').split(',')[0].trim(); let url = '', answered = 0, apAns = 0;
+  const apTry = (cc, term) => getJSON('https://itunes.apple.com/search?media=ebook&entity=ebook&country=' + cc + '&limit=10&term=' + encodeURIComponent(term), 8000).then(j => { answered++; apAns++;
     const x = (j.results || []).find(x => x.artworkUrl100 && titleOk(x.trackName, t)); if (x) return x.artworkUrl100.replace(/\/[0-9]+x[0-9]+bb\.(png|jpg)$/, '/240x360bb.jpg'); throw 0; });
   const ta = t + (a ? ' ' + a : '');
-  try { url = await Promise.any([apTry('pt', ta), apTry('us', ta), apTry('br', ta)]); } catch (e) {}
-  if (!url && a) try { url = await Promise.any([apTry('pt', t), apTry('us', t), apTry('br', t)]); } catch (e) {}
+  for (const [cc, q] of [['pt', ta], ['us', ta], ['br', ta]].concat(a ? [['pt', t], ['us', t]] : [])) { if (url) break; try { url = await apTry(cc, q); } catch (e) {} }
   if (!url) try {
     const j = await getJSON('https://openlibrary.org/search.json?limit=8&lang=pt&fields=key,title,cover_i,editions,editions.key,editions.title,editions.cover_i,editions.language&q=' + encodeURIComponent('title:(' + t.replace(/[()]/g, ' ') + ')' + (a ? ' author:(' + a.replace(/[()]/g, ' ') + ')' : '')), 7000); answered++;
     for (const d of j.docs || []) { const e = ((d.editions || {}).docs || [])[0] || {};
@@ -1595,8 +1601,8 @@ async function findCover(b){
   if (!url) try { const j = await getJSON(BOOK_FN + (/^97[89]\d{10}$/.test(b.isbn || '') ? '?isbn=' + b.isbn : '?q=' + encodeURIComponent(ta)), 14000); answered++;
     const x = (j.items || []).find(x => x.cover && ((b.isbn && x.isbn === b.isbn) || titleOk(x.title, t))); if (x) url = x.cover; } catch (e) {}
   b.btTried = 1;
-  if (!url && !answered) { coverWait.delete(b.id); return; } // sem rede: volta a tentar mais tarde
-  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; CC[ccKey(b)] = url; ccSave(); shareCover(b, url); warm(url); } else { b.noCover = true; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
+  if (!url && (!answered || !apAns)) { coverWait.delete(b.id); if (!b.covRetry || b.covRetry < 3) { b.covRetry = (b.covRetry || 0) + 1; setTimeout(() => needCover(b), 70e3); } return; } // sem rede ou Apple ocupada: volta a tentar mais tarde
+  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; CC[ccKey(b)] = url; ccSave(); shareCover(b, url); warm(url); } else { b.noCover = true; b.ncv = 2; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
   if (book(b.id)) saveDevice();
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); });
 }
@@ -2081,7 +2087,7 @@ async function catLoad1(g, quiet){
   try {
     if (Date.now() - olDownAt < 90e3) throw 'skip'; // a Open Library falhou há pouco: vai direto à reserva
     const ph = st.phase || 'ano', q = CAT_Q[g] + (ph === 'ano' ? ' first_publish_year:' + st.year : ph === 'dec' ? ' first_publish_year:[' + st.dec + ' TO ' + (st.dec + 9) + ']' : '');
-    const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 15000), docs = j.docs || []; st.page++; st.olFail = 0; olOk = true;
+    const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 9000), docs = j.docs || []; st.page++; st.olFail = 0; olOk = true;
     const have = new Set(st.items.map(b => b.id)), haveT = new Set(st.items.map(b => normT(b.title)));
     docs.forEach(d => { const b = olBook(d, g); if (!b || have.has(b.id) || haveT.has(normT(b.title))) return; have.add(b.id); haveT.add(normT(b.title)); if (ph === 'ano') b.year = st.year; else { b.old = true; b.sep = ph === 'dec' ? (st.dec >= 2000 ? 'Anos ' + st.dec : 'Anos ' + String(st.dec).slice(2)) : 'Mais lidos de sempre'; } remote[b.id] = remote[b.id] || b; st.items.push(b); });
     const end = !docs.length || st.page * 30 >= (j.numFound || 0);
@@ -2094,6 +2100,7 @@ async function catLoad1(g, quiet){
   if (!st.err && !st.done && quiet && st.items.filter(visible).length < 14) return catLoad1(g, quiet);
   if (st.items.length > before) st.auto = 0; else if (!quiet && olOk && !st.err && !st.done && Date.now() - st.t0 < 20e3 && (st.auto = (st.auto || 0) + 1) < 8) return catLoad1(g);
   st.auto = 0;
+  if (!quiet && !st.err && st.items.length === before && ui.genre === g && route === 'explorar') toast(st.done ? 'Já viu todos os livros desta categoria.' : 'Não chegaram livros novos agora. Tente outra vez daqui a um minuto.');
   if (route === 'explorar' && !ui.results && !sheetOpen() && (ui.genre === g || (!ui.genre && !quiet))) render();
 }
 /* Filas por género no Explorar: carregadas todas de uma vez e mostradas juntas, para o ecrã não saltar. */
