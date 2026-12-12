@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="104">
+<meta name="ld-web" content="105">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -215,7 +215,7 @@ a.btn{text-decoration:none}
 .fcard > div{min-width:0}
 .fcard p{font-size:13px;color:var(--dim);margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .syn{margin-top:22px}.syn h3{margin-bottom:6px}
-.syntext p{font-family:var(--serif);font-size:16px;line-height:1.6;margin:0 0 10px}
+.syntext p{font-family:var(--sans);font-size:15.5px;line-height:1.6;margin:0 0 10px}
 .syn.clip .syntext{max-height:9.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
 .syn.open .syntext{max-height:none;-webkit-mask-image:none;mask-image:none}
 .genre{display:inline-flex;min-height:44px;align-items:center;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);font-size:14px;font-weight:500;background:var(--surface)}
@@ -284,7 +284,7 @@ nav.tabs a[aria-current=page]{color:var(--ink);background:var(--surface-2)}
 .sheet h2{padding-right:40px}
 .x{position:absolute;right:12px;top:10px;z-index:3;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--dim)}
 .x svg{width:22px;height:22px}
-.bhead{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:end;margin-top:6px}
+.bhead{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start;margin-top:6px}
 .bhead h2{font-size:26px}
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .tag{font-size:12.5px;padding:3px 10px;border-radius:99px;background:var(--surface-2);color:var(--dim)}
@@ -554,6 +554,25 @@ button.idc[aria-pressed="false"]{opacity:.55;filter:saturate(.4)}button.idc[aria
 .spoil{display:block;width:100%;margin:4px 0;padding:10px 12px;border-radius:12px;text-align:left;font-size:13.5px;color:var(--dim);background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 8px,rgba(255,255,255,.1) 8px 16px);border:1px dashed var(--line)}
 .cpost .pg{font-size:11.5px;color:var(--dim);margin-left:6px}
 .cstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.cstat div{padding:10px;border-radius:14px;background:var(--surface);text-align:center}.cstat b{display:block;font:700 20px/1.1 var(--serif)}.cstat span{font-size:12px;color:var(--dim)}
+
+/* secções que abrem e fecham */
+.foldh{width:100%;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;font:inherit;padding:16px 18px;min-height:56px;text-align:left;cursor:pointer}
+.foldh h2{flex:1;margin:0;font-size:20px}.foldh .chv{display:inline-flex;color:var(--dim);transition:transform .2s}.foldh .chv svg{width:20px;height:20px}
+.foldh[aria-expanded=true] .chv{transform:rotate(90deg)}
+.foldb{padding:0 18px 18px}.foldb .list{margin:0 -18px -18px}
+.plist{list-style:none;margin:0;padding:0;counter-reset:pl}.plist li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);counter-increment:pl}
+.plist li:first-child{border-top:0}.plist li::before{content:counter(pl);color:var(--dim);font-variant-numeric:tabular-nums;width:1.2em}
+.plist li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plist li b{font-variant-numeric:tabular-nums}
+.seg.mini{display:inline-flex;padding:3px;gap:2px}.seg.mini button{min-height:34px;min-width:44px;padding:4px 10px;font-size:14px}
+.hrow .tr i{--c:var(--accent)}
+
+.pcheck{list-style:none;margin:18px 0 6px;padding:0;display:grid;gap:10px}.pcheck li{display:flex;gap:10px;align-items:center;font-weight:600}
+.pcheck li svg{flex:none;width:20px;height:20px;color:var(--g1,#f3c26e)}
+.plinks{display:flex;justify-content:center;gap:18px;margin:22px 0 4px;flex-wrap:wrap}.plinks button{background:none;border:0;color:var(--dim);font:inherit;font-size:13px;text-decoration:underline;min-height:40px;cursor:pointer}
+.chal{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.chal:first-child{border-top:0}
+.chal .medal{width:38px;height:38px;flex:none}.chal b{display:block}.chal small{display:block;color:var(--dim);font-size:12.5px;line-height:1.3}
+.chal .bdp{margin-top:6px}.chal.ok b{color:var(--accent)}
+.lnk{background:none;border:0;padding:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -565,6 +584,10 @@ button.idc[aria-pressed="false"]{opacity:.55;filter:saturate(.4)}button.idc[aria
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="report" aria-hidden="true"></div>
 <script>
+/* ?demo: conta de demonstração. Guarda tudo à parte (só nesta aba) para não tocar nos dados de quem usa a app neste navegador. */
+const DEMO_MODE = /[?&]demo\b/.test(location.search) && !window.Android;
+if (DEMO_MODE) { const mem = {}; try { Object.defineProperty(window, 'localStorage', {configurable:true, value:{getItem:k => k in mem ? mem[k] : null, setItem:(k, v) => { mem[k] = String(v); }, removeItem:k => { delete mem[k]; }, clear:() => { for (const k in mem) delete mem[k]; }, key:i => Object.keys(mem)[i] || null, get length(){ return Object.keys(mem).length; }}}); } catch (e) {} }
+
 {
 /* =====================================================================
    LEITURA DIÁRIA v4 — app social de leitura
@@ -632,6 +655,7 @@ x:'<path d="M6 6l12 12M18 6L6 18"/>',
   ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   pdf:'<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>',
   camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
   cloud:'<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/>',
   trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -966,7 +990,7 @@ function Supa(url, key){
         this.snap = {id:lid, profile:(D.profiles || []).find(p => p.id === lid) || null, shelves:mine('shelves'), reviews:mine('reviews'), reading_logs:mine('reading_logs'), user_badges:mine('user_badges'), ptotal:(D.ptotal || {})[lid] || null};
         const ids = new Set(this.snap.shelves.map(x => x.book_id).concat(this.snap.reviews.map(x => x.book_id))); this.snap.books = (D.books || []).filter(b => ids.has(b.id)); }
       sb = window.supabase.createClient(url, key, {auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce',detectSessionInUrl:!A}});
-      setTimeout(() => { coverSb = sb; loadSharedCovers(); }, 0); // depois de o script acabar de carregar (evita usar variáveis ainda não criadas)
+      setTimeout(() => { coverSb = sb; loadSharedCovers(); setTimeout(loadMyTr, 3000); }, 0); // depois de o script acabar de carregar (evita usar variáveis ainda não criadas)
       upsertSeedBooks();
       const {data} = await sb.auth.getSession();
       if (data && data.session) { const uid = data.session.user.id;
@@ -1403,14 +1427,19 @@ function loadSugg(b){
   const seen = new Set([mine]), keep = x => { const k = norm(x.title); if (!x.title || seen.has(k) || (b.isbn && x.isbn === b.isbn)) return false; seen.add(k); remote[x.id] = remote[x.id] || x; return true; };
   const local = D.books.filter(x => x.id !== b.id && a && norm(x.author).includes(norm(a)));
   const olDocs = async q => { try { const r = await withTimeout(fetch('https://openlibrary.org/search.json?limit=12&fields=title,author_name,subject&q=' + encodeURIComponent(q)), 8000); return (await r.json()).docs || []; } catch (e) { return []; } };
+  const wdSer = async name => { if (!name) return []; const k = 'ld-wd-' + norm(name); try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.at < 20 * 864e5) return c.v; } catch (e) {}
+    const n = name.replace(/["\\]/g, ''), q = 'SELECT ?ser ?ord ?l WHERE { VALUES ?n {"' + n + '"@en "' + n + '"@pt} ?a rdfs:label ?n . ?w wdt:P50 ?a ; p:P179 ?st . ?st ps:P179 ?ser . OPTIONAL { ?st pq:P1545 ?ord } ?w rdfs:label ?l . FILTER(lang(?l) IN ("pt","pt-br","en")) } LIMIT 400';
+    try { const r = await withTimeout(fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q)), 8000), j = await r.json(), m = {};
+      j.results.bindings.forEach(x => { const sv = x.ser.value; (m[sv] = m[sv] || {})[norm(x.l.value.split(':')[0])] = parseInt((x.ord || {}).value) || 0; });
+      const v = Object.values(m); try { localStorage.setItem(k, JSON.stringify({at:Date.now(), v})); } catch (e) {} return v; } catch (e) { return []; } };
   const byAuthor = d => !a || (d.author_name || []).some(n => norm(n).includes(norm(a.split(' ').pop())));
   (async () => {
     // 0) Identificar o livro: no Google Books (série e número do volume) e na Open Library (título original e assuntos).
     const last = a ? a.split(' ').pop() : '';
-    const [gMe, olMe, olA] = await Promise.all([
+    const [gMe, olMe, olA, wd] = await Promise.all([
       b.series_id ? Promise.resolve([b]) : searchGoogle('intitle:"' + t + '"' + (a ? ' inauthor:"' + a + '"' : '')).catch(() => []),
       olDocs(t + (last ? ' ' + last : '')).then(d => d.length ? d : olDocs(t)),
-      a ? olDocs('author:"' + a + '"') : Promise.resolve([])]);
+      a ? olDocs('author:"' + a + '"') : Promise.resolve([]), wdSer(a)]);
     const meG = gMe.find(x => norm(x.title).startsWith(norm(t))) || gMe[0] || {}, seriesId = b.series_id || meG.series_id, myN = b.series_n || meG.series_n || 0;
     const meO = olMe.filter(byAuthor), orig = norm((meO[0] || {}).title || '');
     if (orig) seen.add(orig); // o mesmo livro noutra língua (ex.: "Harry Potter and the Philosopher's Stone") não é sugestão
@@ -1420,13 +1449,14 @@ function loadSugg(b){
     if (a) { const r = await Promise.allSettled([searchGoogle('inauthor:"' + a + '"'), searchOpenLibrary('author:"' + a + '"')].concat(lang() === 'en' ? [] : [searchGoogle('inauthor:"' + a + '"', 0, 'pt'), searchOpenLibrary('author:"' + a + '" language:por')])); r.forEach(x => { if (x.status === 'fulfilled') byA.push(...x.value); }); }
     const sets = olA.map(d => String(d.title || '')).filter(x => /\//.test(x)).map(x => x.split(/\s*\/\s*/).map(norm));
     const order = sets.find(s => s.includes(mine) || (orig && s.includes(orig))) || [];
+    const tk = x => norm(String(x || '').split(':')[0]), wdSet = (wd || []).find(m => m[tk(b.title)] != null || (orig && m[orig] != null)) || null, wdPos = x => wdSet ? wdSet[tk(x)] : undefined;
     const authorList = byA.filter(x => keep(x) && !/\/|box set|boxed set|collection|trilogy|saga set/i.test(x.title));
     const pre2 = s => { const w = norm(String(s || '').split(':')[0]).split(' ').filter(Boolean); if (/^(the|a|an|o|os|as|um|uma|el|la|le)$/.test(w[0])) w.shift(); return w.length >= 3 ? w.slice(0, 2).join(' ') : ''; };
     const myPre = pre2((meO[0] || {}).title || b.title);
-    const isSerie = x => (seriesId && x.series_id === seriesId) || order.includes(norm(x.title)) || (myPre && pre2(x.title) === myPre) ||
+    const isSerie = x => (seriesId && x.series_id === seriesId) || wdPos(x.title) != null || order.includes(norm(x.title)) || (myPre && pre2(x.title) === myPre) ||
       (base.length > 2 && (baseTitle(x.title).startsWith(base) || base.startsWith(baseTitle(x.title)) && baseTitle(x.title).length > 2));
-    const pos = x => x.series_n || (order.indexOf(norm(x.title)) + 1) || volNum(x.title);
-    const myPos = myN || (order.indexOf(orig || mine) + 1) || volNum(b.title);
+    const pos = x => x.series_n || wdPos(x.title) || (order.indexOf(norm(x.title)) + 1) || volNum(x.title);
+    const myPos = myN || wdPos(b.title) || (orig && wdSet && wdSet[orig]) || (order.indexOf(orig || mine) + 1) || volNum(b.title);
     S.serie = authorList.filter(isSerie).sort((x, y) => pos(x) - pos(y) || (x.year || 0) - (y.year || 0));
     if (myPos) S.serie = S.serie.filter(x => !pos(x) || pos(x) > myPos).concat(S.serie.filter(x => pos(x) && pos(x) < myPos)); // a continuação primeiro
     else if (b.year) S.serie = S.serie.filter(x => !x.year || x.year >= b.year).concat(S.serie.filter(x => x.year && x.year < b.year));
@@ -1640,7 +1670,7 @@ function viewInicio(){
     (backend.name === 'local' ? '<p class="note">Os leitores Ana, Rui, Marta, Tiago, Inês e Lucas são perfis de exemplo, para ver a app com vida. Com o Supabase ligado aparecem os leitores reais.</p>' : '') + '</section></div>';
 }
 function feedItems(){ const scope = ui.feed === 'seguir' ? new Set(following(ME.id).concat(ME.id)) : null;
-  return D.activities.filter(a => (a.user_id === ME.id || (a.type !== 'badge' && !((a.type === 'lendo' || a.type === 'progresso') && hideReading(a.user_id)))) && (!scope || scope.has(a.user_id)) && (!a.book_id || a.user_id === ME.id || visible(book(a.book_id) || {}))).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); }
+  return D.activities.filter(a => (a.user_id === ME.id || (a.type !== 'badge' && a.type !== 'quero' && !((a.type === 'lendo' || a.type === 'progresso') && hideReading(a.user_id)))) && (!scope || scope.has(a.user_id)) && (!a.book_id || a.user_id === ME.id || visible(book(a.book_id) || {}))).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); }
 const VERB = {lendo:'começou a ler',lido:'terminou',quero:'quer ler',review:'escreveu sobre',badge:'ganhou uma conquista',progresso:'avançou em'};
 function post(a){
   const p = profile(a.user_id); if (!p) return ''; const b = a.book_id && book(a.book_id); if (a.book_id && !b) return '';
@@ -1725,6 +1755,26 @@ function yearStats(u, y){
   return {lidos, months, pages, genres:Object.entries(g).sort((a, b) => b[1] - a[1]), authors:Object.entries(au).sort((a, b) => b[1] - a[1]), avg:rs.length ? rs.reduce((a, r) => a + r.rating, 0) / rs.length : 0, dist, longest:byLen[0], shortest:byLen[byLen.length - 1], best, topMonth:months.indexOf(Math.max(...months))};
 }
 const CPAL = ['#f2b65c','#e8737a','#6cc3a0','#7cb8ee','#b9a3f0','#f29e6d','#9fd36a','#e59ad0'];
+const LUSO = /saramago|pessoa|queir[oó]s|cam[oõ]es|lobo antunes|valter hugo m[aã]e|sophia de mello|agustina|torga|peixoto|afonso cruz|gon[cç]alo m\. tavares|l[ií]dia jorge|mia couto|pepetela|agualusa|clarice|machado de assis|jorge amado|paulo coelho|alencar|alu[ií]sio azevedo|cec[ií]lia meireles|drummond|graciliano|guimar[aã]es rosa|ondjaki|herculano|garrett|camilo castelo|florbela|richard zimler|rodrigues dos santos|raul brand[aã]o|ver[ií]ssimo/i;
+const CHAL = [
+  ['Clássicos', 'Leia 3 clássicos', 3, L => L.filter(b => (b.genres || []).some(g => /cl[aá]ssic/i.test(g))).length],
+  ['Língua portuguesa', 'Leia 3 livros de autores de língua portuguesa', 3, L => L.filter(b => LUSO.test(b.author || '')).length],
+  ['Tijolo', 'Leia um livro com mais de 500 páginas', 1, L => L.filter(b => b.pages >= 500).length],
+  ['Leituras rápidas', 'Leia 3 livros com menos de 200 páginas', 3, L => L.filter(b => b.pages > 0 && b.pages < 200).length],
+  ['Volta aos géneros', 'Leia livros de 6 géneros diferentes', 6, L => new Set(L.flatMap(b => (b.genres || []).filter(g => g !== '+18'))).size],
+  ['Mundos de fantasia', 'Leia 3 livros de fantasia', 3, L => L.filter(b => (b.genres || []).some(g => /fantasia/i.test(g))).length],
+  ['Detetive', 'Leia 3 thrillers ou policiais', 3, L => L.filter(b => (b.genres || []).some(g => /thriller|mist[eé]rio|policial/i.test(g))).length],
+  ['Mundo real', 'Leia 2 livros de não ficção', 2, L => L.filter(b => (b.genres || []).some(g => /n[aã]o fic|biografia|hist[oó]ria|ensaio/i.test(g))).length],
+  ['Acabado de sair', 'Leia 2 livros lançados este ano', 2, (L, y) => L.filter(b => b.year === y).length],
+  ['Quatro estações', 'Termine um livro em cada estação do ano', 4, (L, y, S) => new Set(S.map(s => Math.floor(((new Date(s.finished_at).getMonth() + 1) % 12) / 3))).size]];
+function challengesSec(y){ const on = isPlus(ME.id), S = readIn(ME.id, y), L = S.map(s => book(s.book_id)).filter(Boolean);
+  const rows = CHAL.map(([t, d, goal, fn]) => { const v = Math.min(goal, fn(L, y, S)), ok = v >= goal; return '<div class="chal' + (ok ? ' ok' : '') + '"><span class="medal">' + ic(ok ? 'check' : 'star') + '</span><div style="flex:1;min-width:0"><b>' + t + '</b><small>' + d + '</small><span class="bdp"><i style="width:' + Math.round(v / goal * 100) + '%"></i></span></div><span class="sm nowrap">' + v + '/' + goal + '</span></div>'; });
+  const done = CHAL.filter(([, , goal, fn]) => fn(L, y, S) >= goal).length;
+  if (!on) return '<section class="sec card"><button class="foldh" data-act="plusopen"><h2>Desafios temáticos</h2><span class="plusb">Plus</span><span class="chv">' + ic('chev') + '</span></button><p class="sm dim" style="margin:0 18px 16px">10 desafios para ' + y + ': clássicos, tijolos, autores de língua portuguesa, quatro estações e mais.</p></section>';
+  return fold('chal', 'Desafios temáticos', '<span class="dim sm">' + done + '/' + CHAL.length + '</span>', rows.join('')); }
+function fold(key, title, right, body, cls){ const on = !!(ui.fold || {})[key];
+  return '<section class="sec card ' + (cls || '') + '"><button class="foldh" data-act="fold" data-v="' + key + '" aria-expanded="' + on + '"><h2>' + title + '</h2>' + (right || '') + '<span class="chv">' + ic('chev') + '</span></button>' + (on ? '<div class="foldb">' + body + '</div>' : '') + '</section>'; }
+function plainList(rows){ return '<ol class="plist">' + rows.map(([k, v]) => '<li><span>' + esc(k) + '</span><b>' + v + '</b></li>').join('') + '</ol>'; }
 function hbars(rows, max, pal){ return rows.map(([k, v], i) => '<div class="hrow"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(k) + '</span><span class="tr"><i style="width:' + Math.round(v / max * 100) + '%;--d:' + i + (pal ? ';--c:' + pal[i % pal.length] : '') + '"></i></span><span>' + v + '</span></div>').join(''); }
 function donut(rows){ const tot = rows.reduce((a, r) => a + r[1], 0) || 1; let acc = 0; const segs = rows.map(([k, v], i) => { const a0 = acc / tot * 360; acc += v; return CPAL[i % CPAL.length] + ' ' + a0.toFixed(1) + 'deg ' + (acc / tot * 360).toFixed(1) + 'deg'; });
   return '<div class="donutw"><div class="donutc" role="img" aria-label="Géneros dos livros lidos"><div class="donut" style="background:conic-gradient(' + segs.join(',') + ')"></div><span><span><b>' + rows.length + '</b>' + (rows.length === 1 ? 'género' : 'géneros') + '</span></span></div>' +
@@ -1735,15 +1785,15 @@ function viewNumeros(){
   const fav = S.genres[0] ? S.genres[0][0] : '—';
   const report = S.lidos.length ? 'Em ' + y + ' li ' + plural(S.lidos.length, 'livro', 'livros') + ' e ' + S.pages.toLocaleString('pt-PT') + ' páginas' + (S.genres[0] ? ', sobretudo ' + fav : '') + '.' + (S.best && S.best.r ? ' O favorito foi ' + S.best.b.title + '.' : '') + ' (Leitura Diária)' : '';
   return '<header class="band screen"><div class="wrap"><div class="row" style="margin-bottom:16px"><h1 style="font-size:30px">Os seus números</h1><span class="sp"></span><select id="year" class="in" style="width:auto;min-height:44px;padding:6px 10px;background:var(--surface);color:var(--ink);border-color:var(--line)" aria-label="Ano">' + years.map(v => '<option value="' + v + '"' + (v === y ? ' selected' : '') + ' >' + v + '</option>').join('') + '</select></div>' +
-    '<div class="dim">Retrospetiva ' + y + '</div><div class="row" style="align-items:flex-end;gap:14px;flex-wrap:wrap"><span class="big">' + S.lidos.length + '</span><span style="padding-bottom:8px;font-family:var(--serif);font-size:20px">' + (S.lidos.length === 1 ? 'livro lido' : 'livros lidos') + (y === YEAR ? ' de ' + (ME.annual_goal || 12) : '') + '</span></div>' +
-    '<div class="kpis"><div class="kpi"><b>' + S.pages.toLocaleString('pt-PT') + '</b><span>páginas</span></div><div class="kpi"><b>' + (S.avg ? S.avg.toFixed(1) + '★' : '—') + '</b><span>nota média</span></div><div class="kpi"><b>' + esc(fav) + '</b><span>género favorito</span></div><div class="kpi"><b>' + bestStreak(ME.id) + '</b><span>recorde de dias seguidos</span><small>O maior número de dias seguidos em que marcou páginas. Agora vai em ' + plural(streak(ME.id), 'dia', 'dias') + '.</small></div></div>' +
+    '<div class="dim">Em ' + y + '</div><div class="row" style="align-items:flex-end;gap:14px;flex-wrap:wrap"><span class="big">' + S.lidos.length + '</span><span style="padding-bottom:8px;font-family:var(--serif);font-size:20px">' + (S.lidos.length === 1 ? 'livro lido' : 'livros lidos') + (y === YEAR ? ' de ' + (ME.annual_goal || 12) : '') + '</span></div>' +
+    '<div class="kpis"><div class="kpi"><b>' + S.pages.toLocaleString('pt-PT') + '</b><span>páginas</span></div><div class="kpi"><b>' + (S.avg ? S.avg.toFixed(1) + '★' : '—') + '</b><span>nota média</span></div><div class="kpi"><b>' + esc(fav) + '</b><span>género favorito</span></div><div class="kpi"><b>' + bestStreak(ME.id) + '</b><span>dias seguidos (recorde)</span></div></div>' +
     '<button class="btn gold sm" style="margin-top:18px;margin-right:8px" data-act="retro" data-v="' + y + '">' + ic('spark') + 'Ver a minha retrospetiva</button>' + (report ? '<button class="btn mark sm" style="margin-top:18px" data-act="copy" data-v="' + esc(report) + '">Copiar resumo do ano</button>' : '') + (false ? ' <button class="btn line sm" style="margin-top:18px;color:var(--ink)" data-act="pdf" data-v="' + y + '">' + ic('pdf') + 'Exportar PDF</button>' : '') + '</div></header>' +
-    '<div class="wrap">' + advStats() + '<section class="sec card pad"><header><h2>Páginas por mês</h2><span class="dim sm">' + (S.pages ? 'melhor mês: ' + MONTHS_L[S.topMonth] : 'sem registos') + '</span></header>' +
+    '<div class="wrap">' + advStats() + challengesSec(y) + '<section class="sec card pad"><header><h2>Páginas por mês</h2><span class="dim sm">' + (S.pages ? 'melhor mês: ' + MONTHS_L[S.topMonth] : 'sem registos') + '</span></header>' +
     '<div class="cols" role="img" aria-label="Páginas lidas por mês em ' + y + '">' + S.months.map((v, i) => '<div class="col' + (y === YEAR && i === cm ? ' cur' : '') + (S.pages && i === S.topMonth ? ' top' : '') + '"><em>' + (v || '') + '</em><i style="height:' + Math.round(v / mx * 100) + '%;--d:' + i + '"></i></div>').join('') + '</div>' +
     '<div class="mlab">' + MONTHS.map(m => '<span>' + m + '</span>').join('') + '</div></section>' +
     '<div class="two sec"><section class="card pad"><header><h3>Géneros</h3></header>' + (S.genres.length ? donut(S.genres.slice(0, 6)) : '<p class="dim sm">Termine um livro para ver os seus géneros.</p>') + '</section>' +
-    '<section class="card pad"><header><h3>Autores</h3></header>' + (S.authors.length ? hbars(S.authors.slice(0, 6), S.authors[0][1], CPAL.slice(2)) : '<p class="dim sm">Sem autores ainda.</p>') + '</section>' +
-    '<section class="card pad"><header><h3>Notas que deu</h3></header>' + hbars([5, 4, 3, 2, 1].map(n => [n + (n === 1 ? ' estrela' : ' estrelas'), S.dist[n - 1]]), Math.max(1, ...S.dist), ['#f2b65c','#f2c46f','#e9cf8e','#d9c3a2','#c9b79c']) + '</section>' +
+    '<section class="card pad"><header><h3>Autores</h3></header>' + (S.authors.length ? plainList(S.authors.slice(0, 6)) : '<p class="dim sm">Sem autores ainda.</p>') + '</section>' +
+    '<section class="card pad"><header><h3>Notas que deu</h3></header>' + hbars([5, 4, 3, 2, 1].map(n => [n + (n === 1 ? ' estrela' : ' estrelas'), S.dist[n - 1]]), Math.max(1, ...S.dist)) + '</section>' +
     '<section class="card pad"><header><h3>Destaques</h3></header>' + (S.longest ? '<div class="list">' + [['Mais longo', S.longest.b], ['Mais curto', S.shortest.b], S.best && S.best.r ? ['Favorito', S.best.b] : null].filter(Boolean).map(([l, b]) => '<button class="li" data-act="book" data-id="' + esc(b.id) + '">' + cover(b, 'width:38px;flex:none') + '<div><div class="sm dim">' + l + '</div><b>' + esc(b.title) + '</b> <span class="dim sm nowrap">' + (b.pages || '?') + ' pág.</span></div></button>').join('') + '</div>' : '<p class="dim sm">Os seus recordes aparecem aqui.</p>') + '</section></div>' +
     '<section class="sec"><header><h2>Lidos em ' + y + '</h2></header>' + (S.lidos.length ? '<div class="grid">' + S.lidos.sort((a, b) => new Date(b.s.finished_at) - new Date(a.s.finished_at)).map(x => bk(x.b, '<div class="a">' + new Date(x.s.finished_at).getDate() + ' ' + MONTHS[new Date(x.s.finished_at).getMonth()] + '</div>')).join('') + '</div>' : '<div class="card empty"><p>Nenhum livro terminado em ' + y + '.</p></div>') + '</section></div>';
 }
@@ -1756,20 +1806,19 @@ function badgeGrid(u){ const s = statsFor(u), have = new Set(earned(u)), pr = b 
 function viewPerfil(){
   const p = ME, lidos = shelfOf(p.id).filter(s => s.status === 'lido').length, fw = following(p.id), fr = followers(p.id), n = earned(p.id).length;
   const conf = D.config || {}, live = backend.name === 'supabase';
-  return '<header class="band screen"><div class="wrap"><div class="row" style="gap:16px">' + avatar(p, 'lg') + '<div><h1 style="font-size:28px">' + esc(p.name) + plusBadge(p.id) + '</h1><div class="dim">@' + esc(p.handle) + '</div></div></div>' +
+  return '<header class="band screen"><div class="wrap"><div class="row" style="gap:16px;align-items:flex-start">' + avatar(p, 'lg') + '<div style="flex:1;min-width:0"><h1 style="font-size:28px">' + esc(p.name) + plusBadge(p.id) + '</h1><div class="dim">@' + esc(p.handle) + '</div></div><button class="bell" data-act="settings" aria-label="Definições">' + ic('gear') + '</button></div>' +
     (p.bio ? '<p style="margin:14px 0 0;font-family:var(--serif);font-size:17px">' + esc(p.bio) + '</p>' : '') +
     '<div class="chips"><span class="chip"><b>' + lidos + '</b> lidos</span><span class="chip"><b>' + fr.length + '</b> seguidores</span><span class="chip"><b>' + fw.length + '</b> a seguir</span><span class="chip"><b>' + n + '</b> conquistas</span></div>' +
-    '<div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px"><button class="btn line sm" style="color:var(--ink)" data-act="editprofile">' + ic('edit') + 'Editar perfil</button><button class="btn sm" data-act="share" data-v="perfil">' + ic('share') + 'Partilhar o meu perfil</button><button class="btn ghost sm" data-act="invite">' + ic('people') + 'Convidar e ganhar</button><button class="btn ghost sm" data-act="import">' + ic('book') + 'Importar do Goodreads</button></div></div></header>' +
+    '<div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px"><button class="btn line sm" style="color:var(--ink)" data-act="editprofile">' + ic('edit') + 'Editar perfil</button><button class="btn sm" data-act="share" data-v="perfil">' + ic('share') + 'Partilhar o meu perfil</button></div></div></header>' +
     '<div class="wrap">' + identitySec(p, true) + plusCard() + '<section class="sec card pad"><div class="row"><div style="flex:1"><h2>Desafio ' + YEAR + '</h2><p class="dim sm" style="margin:4px 0 0">' + readIn(p.id, YEAR).length + ' de ' + (p.annual_goal || 12) + ' livros · ' + pace(p.id) + '</p></div><button class="btn ghost sm" data-act="goal">Mudar meta</button></div>' +
     '<div class="bar" style="height:10px;margin-top:14px"><i style="width:' + Math.min(100, Math.round(readIn(p.id, YEAR).length / (p.annual_goal || 12) * 100)) + '%"></i></div></section>' +
     '<section class="sec"><header><h2>Conquistas</h2><span class="dim sm">' + n + ' de ' + BADGES.length + '</span></header>' + badgeGrid(p.id) + '</section>' +
-    '<section class="sec"><header><h2>A seguir</h2></header>' + (fw.length ? '<div class="card list">' + fw.map(id => profile(id)).filter(Boolean).map(f => '<button class="li" data-act="person" data-id="' + esc(f.id) + '">' + avatar(f) + '<div style="flex:1"><b>' + esc(f.name) + '</b><div class="sm dim">@' + esc(f.handle) + '</div></div></button>').join('') + '</div>' : '<div class="card empty"><p>Ainda não segue ninguém. Em Explorar encontra leitores com gostos parecidos.</p></div>') + '</section>' +
-    '<section class="sec"><header><h2>Privacidade</h2></header><div class="card pad">' +
-      [['reading_private','O que estou a ler','Outras pessoas veem os livros que está a ler agora. Desligue para mostrar só quando terminar.'],['likes_off','Gostos','Outras pessoas podem pôr gosto nas suas atividades.'],['comments_off','Comentários','Outras pessoas podem comentar as suas atividades.']].map(([k, t, d], i) => '<div class="row"' + (i ? ' style="margin-top:14px"' : '') + '><div style="flex:1"><b>' + t + '</b><div class="sm dim">' + d + '</div></div><button class="switch" role="switch" data-act="priv" data-v="' + k + '" aria-checked="' + !ME[k] + '" aria-label="' + t + '"><i aria-hidden="true"></i></button></div>').join('') + '</div></section>' +
-    '<section class="sec"><header><h2>Lembrete diário</h2></header><div class="card pad"><div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>Lembrar-me de ler</b><div class="sm dim">Se ainda não tiver marcado páginas nesse dia.</div></div>' +
-    '<select id="rhour" class="in" style="width:auto;min-height:44px" aria-label="Hora do lembrete">' + [7,8,12,13,18,19,20,21,22,23].map(h => '<option value="' + h + '"' + (prefs().hour === h ? ' selected' : '') + '>' + h + 'h</option>').join('') + '</select>' +
-    '<button class="btn sm ' + (prefs().remind ? '' : 'ghost') + '" data-act="remind" aria-pressed="' + prefs().remind + '">' + (prefs().remind ? 'Ligado' : 'Desligado') + '</button></div></div></section>' +
-    '<section class="sec"><header><h2>Idioma</h2></header><div class="card pad"><div class="row" style="gap:8px;flex-wrap:wrap" data-notr>' + [['pt','Português'],['en','English']].map(([k, t]) => '<button class="btn sm ' + (lang() === k ? '' : 'ghost') + '" data-act="lang" data-v="' + k + '" aria-pressed="' + (lang() === k) + '">' + t + '</button>').join('') + '</div></div></section>' +
+    (() => { const people = ids => ids.map(id => profile(id)).filter(Boolean), row = f => '<button class="li" data-act="person" data-id="' + esc(f.id) + '">' + avatar(f) + '<div style="flex:1"><b>' + esc(f.name) + '</b><div class="sm dim">@' + esc(f.handle) + '</div></div></button>', cnt = n => '<span class="dim sm">' + n + '</span>';
+      return fold('fw', 'A seguir', cnt(fw.length), fw.length ? '<div class="list">' + people(fw).map(row).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda não segue ninguém. Em Explorar encontra leitores com gostos parecidos.</p>') +
+        fold('fr', 'Seguidores', cnt(fr.length), fr.length ? '<p class="sm dim" style="margin:0 0 6px">Pessoas que o seguem. Toque numa para ver o perfil e, se quiser, seguir de volta.</p><div class="list">' + people(fr).map(f => row(f).replace('</div></div></button>', '</div></div><span class="sm ' + (fw.includes(f.id) ? 'dim' : '') + '" style="' + (fw.includes(f.id) ? '' : 'color:var(--accent)') + '">' + (fw.includes(f.id) ? 'Segue também' : 'Seguir de volta') + '</span></button>')).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda ninguém o segue. Partilhe o seu perfil com os amigos.</p>'); })() +
+    '<section class="sec card list">' +
+      '<button class="li" data-act="invite">' + ic('people') + '<div style="flex:1"><b>Convidar amigos</b><div class="sm dim">Com 10 amigos ganha um mês de Plus grátis</div></div>' + ic('chev') + '</button>' +
+      '<button class="li" data-act="import">' + ic('book') + '<div style="flex:1"><b>Importar livros</b><div class="sm dim">Do Goodreads, do StoryGraph ou de um ficheiro CSV</div></div>' + ic('chev') + '</button></section>' +
     '<section class="sec"><header><h2>Conta e dados</h2></header><div class="card list">' +
     (live ? '' : '<button class="li" data-act="supabase">' + ic('cloud') + '<div style="flex:1"><b>Ligar ao Supabase</b><div class="sm dim">Contas reais, feed partilhado e dados na nuvem</div></div></button>') +
     (canPdf() ? '<button class="li" data-act="pdf" data-v="' + YEAR + '">' + ic('pdf') + '<div style="flex:1"><b>O meu ano em PDF</b><div class="sm dim">Um documento para guardar ou imprimir com os livros que leu em ' + YEAR + ', as suas notas e números</div></div></button>' : '') +
@@ -1825,10 +1874,10 @@ async function loadPages(b){ if (!b || b.pages > 0 || pagesTried.has(b.id)) retu
 function bookSheet(id){
   const b = book(id) || remote[id]; if (!b) return; openBookId = id; openPersonId = null; if (!(b.pages > 0)) loadPages(b);
   const e = entry(ME.id, id), r = myReview(id), av = avg(id), revs = D.reviews.filter(x => x.book_id === id && x.user_id !== ME.id && !(D.hidden || []).includes(x.user_id + '|' + x.book_id)).sort((a, c) => (c.body ? 1 : 0) - (a.body ? 1 : 0) || new Date(c.created_at) - new Date(a.created_at));
-  const readers = D.shelves.filter(s => s.book_id === id && s.user_id !== ME.id).map(s => profile(s.user_id)).filter(Boolean);
+  const readers = D.shelves.filter(s => s.book_id === id && s.user_id !== ME.id && (s.status === 'lido' || (s.status === 'lendo' && !hideReading(s.user_id)))).map(s => profile(s.user_id)).filter(Boolean);
   const q = encodeURIComponent(b.title + ' ' + (b.author || ''));
   const st = e ? e.status : '';
-  openSheet('<div class="bhead">' + cover(b) + '<div><h2>' + esc(b.title) + '</h2><div class="dim" style="margin-top:4px">' + esc(b.author) + '</div>' + (isEnEd(b) ? '<div class="sm" style="margin-top:6px;color:var(--accent)">Edição em inglês. Pesquisámos em português de Portugal e não encontrámos tradução.</div>' : '') + '<div class="sm dim" style="margin-top:6px">' + [b.year, b.pages ? b.pages + ' páginas' : ''].filter(Boolean).join(' · ') + '</div>' +
+  openSheet('<div class="bhead">' + cover(b) + '<div><h2>' + esc(b.title) + '</h2><div class="dim" style="margin-top:4px">' + esc(shortAuthors(b.author)) + '</div>' + (isEnEd(b) ? '<div class="sm" style="margin-top:6px;color:var(--accent)">Edição em inglês. Pesquisámos em português de Portugal e não encontrámos tradução.</div>' : '') + '<div class="sm dim" style="margin-top:6px">' + [b.year, b.pages ? b.pages + ' páginas' : ''].filter(Boolean).join(' · ') + '</div>' +
     '<div style="margin-top:8px">' + (av.n ? stars(av.v) + ' <b>' + av.v.toFixed(1) + '</b> <span class="dim sm">(' + plural(av.n, 'avaliação', 'avaliações') + ')</span>' : '<span class="dim sm">Ainda sem avaliações</span>') + '</div>' +
     '<div class="tags">' + (b.genres || []).map(g => '<span class="tag">' + esc(g) + '</span>').join('') + '</div></div></div>' +
     '<div class="seg" style="margin-top:20px">' + [['quero','Quero ler'],['lendo','A ler'],['lido','Lido']].map(([k, l]) => '<button data-act="setshelf" data-id="' + esc(id) + '" data-v="' + k + '" aria-pressed="' + (st === k) + '">' + l + '</button>').join('') + '</div>' +
@@ -1838,17 +1887,49 @@ function bookSheet(id){
     '<div id="syn">' + synopsis(b) + '</div>' + '<button class="btn ghost sm" style="margin-top:12px" data-act="sharebook" data-id="' + esc(b.id) + '">' + ic('share') + 'Partilhar livro</button>' + (loadSugg(b), '<div id="sugg">' + suggHtml(b) + '</div>') +
     '<section class="sec"><header><h3>A sua avaliação</h3></header><form id="rform" data-id="' + esc(id) + '"><div class="starin" role="radiogroup" aria-label="Estrelas">' + [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="' + (r && r.rating === n) + '" aria-label="' + n + (n === 1 ? ' estrela' : ' estrelas') + '" data-act="rate" data-v="' + n + '" class="' + (r && r.rating >= n ? 'on' : '') + '">' + starSvg + '</button>').join('') + '</div>' +
     '<input type="hidden" id="rv" value="' + (r ? r.rating : 0) + '"><textarea class="in" id="rb" placeholder="O que achou? A sua crítica fica visível para todos." style="margin-top:10px" maxlength="2000">' + esc(r ? r.body : '') + '</textarea><div class="row sm dim" style="margin-top:4px"><span>Sem links nem linguagem ofensiva.</span><span class="sp"></span><span id="rbn">' + (r ? r.body.length : 0) + '/2000</span></div><button class="btn" style="margin-top:10px">' + (r ? 'Atualizar crítica' : 'Publicar') + '</button></form></section>' +
-    quotesSec(id) + (readers.length ? '<section class="sec"><header><h3>Na estante de</h3></header><div class="row" style="flex-wrap:wrap">' + readers.slice(0, 10).map(p => '<button data-act="person" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + '" title="' + esc(p.name) + '">' + avatar(p) + '</button>').join('') + '</div></section>' : '') +
+    quotesSec(id) + (readers.length ? '<section class="sec"><header><h3>A ler ou já leram</h3></header><div class="row" style="flex-wrap:wrap">' + readers.slice(0, 10).map(p => '<button data-act="person" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + '" title="' + esc(p.name) + '">' + avatar(p) + '</button>').join('') + '</div></section>' : '') +
     '<section class="sec"><header><h3>O que dizem os leitores</h3><span class="dim sm">' + revs.length + '</span></header>' + (revs.length ? revs.map(x => { const p = profile(x.user_id) || {name:'Leitor'};
       return '<div class="rev"><div class="row">' + '<button data-act="person" data-id="' + esc(x.user_id) + '" class="row" style="text-align:left">' + avatar(p) + '<b>' + esc(p.name) + '</b></button><span class="sp"></span><span class="dim sm">' + ago(x.updated_at || x.created_at) + '</span></div><div style="margin-top:6px">' + stars(x.rating) + '</div>' + (x.body ? '<p>' + esc(x.body) + '</p><button class="sm dim" style="min-height:44px" data-act="report" data-id="' + esc(x.user_id) + '|' + esc(x.book_id) + '">Denunciar</button>' : '') + '</div>'; }).join('') : '<p class="dim">Seja o primeiro a escrever sobre este livro.</p>') + '</section>' +
     stores(b));
   fetchSynopsis(id);
 }
+function shortAuthors(a){ const L = String(a || '').split(/\s*(?:,|&| e )\s*/).filter(Boolean); return L.length > 3 ? L.slice(0, 3).join(', ') + ' e mais ' + (L.length - 3) : String(a || ''); }
+/* ---------- Traduzir sinopses (inglês → português de Portugal). Grátis: 5 por mês; Plus: sem limite. ---------- */
+const trK = b => (ME ? ME.id : '') + '|' + ccKey(b), TR_KEY = 'ld-tr', TRC = (() => { try { return JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } })();
+function enText(t){ t = ' ' + String(t || '').toLowerCase() + ' '; const en = (t.match(/ (the|and|of|to|is|with|her|his|that|for|when|she|he|they|their|from|who|this|an) /g) || []).length, pt = (t.match(/ (o|a|os|as|de|do|da|que|e|em|um|uma|para|com|não|se|ao|na|no) /g) || []).length; return en >= 4 && en > pt * 1.5; }
+const trYm = () => new Date().toLocaleDateString('sv', {timeZone:'Europe/Lisbon'}).slice(0, 7);
+let TRL = null; const trLeft = () => TRL && TRL.ym === trYm() && TRL.id === (ME && ME.id) ? TRL.n : null;
+function loadTrLeft(){ if (!ME || loadTrLeft.busy) return; const ym = trYm(), id = ME.id, done = n => { TRL = {ym, id, n:Math.max(0, 5 - n)}; loadTrLeft.busy = false; const b = book(openBookId) || remote[openBookId], el = $('#syn'); if (b && el) el.innerHTML = synopsis(b); };
+  loadTrLeft.busy = true;
+  if (coverSb) coverSb.from('tr_use').select('n').eq('user_id', id).eq('ym', ym).maybeSingle().then(r => done((r && r.data && r.data.n) || 0), () => { loadTrLeft.busy = false; });
+  else { const u = JSON.parse(localStorage.getItem('ld-tru') || '{}'); done(u.ym === ym ? u.n || 0 : 0); } }
+function loadMyTr(){ if (!coverSb || !ME) return; coverSb.from('syn_tr').select('k,body').eq('user_id', ME.id).limit(500).then(r => { (r && r.data || []).forEach(x => { TRC[ME.id + '|' + x.k] = x.body; }); try { localStorage.setItem(TR_KEY, JSON.stringify(TRC)); } catch (e) {} }, () => {}); }
+function trSave(k, v){ TRC[k] = v; try { const ks = Object.keys(TRC); if (ks.length > 120) delete TRC[ks[0]]; localStorage.setItem(TR_KEY, JSON.stringify(TRC)); } catch (e) {} }
+async function mmTranslate(text){ const parts = [], sent = String(text).replace(/\s+\n/g, '\n').split(/(?<=[.!?…])\s+|\n+/); let cur = '';
+  sent.forEach(x => { if ((cur + ' ' + x).length > 450 && cur) { parts.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; }); if (cur) parts.push(cur);
+  const dec = h => { const d = document.createElement('textarea'); d.innerHTML = h; return d.value; }, out = [];
+  for (const q of parts.slice(0, 16)) { const r = await withTimeout(fetch('https://api.mymemory.translated.net/get?langpair=en|pt-PT&q=' + encodeURIComponent(q)), 12000), j = await r.json(), tt = (j.responseData || {}).translatedText || '';
+    if (+j.responseStatus !== 200 || !tt || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(tt)) throw new Error('quota'); out.push(dec(tt)); }
+  return out.join(' '); }
+async function translateSyn(b, btn){ const k = trK(b), kb = ccKey(b), t = b.synopsis || b.description || ''; if (!t) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'A traduzir…'; }
+  try {
+    if (coverSb && ME) { const {data, error} = await coverSb.rpc('use_translation'); if (error) throw error;
+      if (data && data.status === 'limite') { plusSheet('Já usou as 5 traduções grátis deste mês. Com o Plus traduz todas as sinopses que quiser.'); return; }
+      if (data && data.status === 'ok' && !data.plus && data.left >= 0) TRL = {ym:trYm(), id:ME.id, n:data.left};
+      if (data && data.status === 'ok' && !data.plus && data.left >= 0) setTimeout(() => toast(data.left ? 'Restam ' + plural(data.left, 'tradução grátis', 'traduções grátis') + ' este mês.' : 'Esta foi a última tradução grátis deste mês.'), 400); }
+    else if (!isPlus(ME && ME.id)) { const ym = trYm(), u = JSON.parse(localStorage.getItem('ld-tru') || '{}'); if (u.ym !== ym) { u.ym = ym; u.n = 0; } if (u.n >= 5) { TRL = {ym:trYm(), id:ME.id, n:0}; plusSheet('Já usou as 5 traduções grátis deste mês. Com o Plus traduz todas as sinopses que quiser.'); return; } u.n++; localStorage.setItem('ld-tru', JSON.stringify(u)); TRL = {ym:trYm(), id:ME.id, n:5 - u.n}; }
+    if (!TRC[k]) { const v = await mmTranslate(t); trSave(k, v); if (coverSb && ME) coverSb.from('syn_tr').upsert({user_id:ME.id, k:kb, body:v.slice(0, 8000)}).then(() => {}, () => {}); }
+    b.trOn = true; const el = $('#syn'); if (el) el.innerHTML = synopsis(b);
+  } catch (e) { toast(/quota/.test(e.message) ? 'O tradutor está ocupado. Tente mais tarde.' : 'Não foi possível traduzir agora.'); if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Traduzir'; } }
+}
 function synopsis(b, done){
   const t = b.synopsis || b.description || '';
   if (!t) return b.synFetched || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
-  const long = t.length > 320, paras = t.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
-  return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + (b.synopsis && b.synSrc ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
+  const tr = b.trOn !== false && TRC[trK(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
+  const trBtn = tr ? '<div class="sm dim" style="margin-top:8px">Tradução automática · <button class="lnk" data-act="untranslate">Ver original</button></div>'
+    : enText(t) && lang() !== 'en' ? '<div class="sm" style="margin-top:8px"><button class="lnk" data-act="translate">Traduzir</button>' + (ME && !isPlus(ME.id) ? (trLeft() == null ? (loadTrLeft(), '') : ' <span class="dim">· ' + (trLeft() ? 'restam ' + trLeft() + ' este mês' : 'sem traduções grátis este mês') + '</span>') : '') + '</div>' : '';
+  return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + trBtn + (b.synopsis && b.synSrc && !tr ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
 }
 const isPt = t => (String(t).toLowerCase().match(/\b(não|uma|que|com|para|é|seu|sua|mais|como|dos|das)\b/g) || []).length >= 6;
 async function fetchSynopsis(id){
@@ -1918,9 +1999,8 @@ function personSheet(id){
     '<div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn ' + (f ? 'ghost' : '') + '" data-act="follow" data-id="' + esc(id) + '">' + (f ? 'A seguir' : 'Seguir') + '</button><span class="dim sm">' + plural(done.length, 'livro lido', 'livros lidos') + ' · ' + readIn(id, YEAR).length + ' de ' + (p.annual_goal || 12) + ' em ' + YEAR + '</span></div>' +
     (f ? (cur.length ? '<section class="sec"><header><h3>A ler agora</h3></header><div class="shelfrow">' + cur.map(s => ({b:book(s.book_id), s})).filter(x => x.b).map(x => bk(x.b, '<div class="a">' + (x.b.pages ? Math.round((x.s.progress || 0) / x.b.pages * 100) + '% lido' : 'Página ' + (x.s.progress || 0)) + '</div>')).join('') + '</div></section>' : '') +
       '<section class="sec"><header><h3>Lidos</h3><span class="dim sm">' + done.length + '</span></header>' + (done.length ? '<div class="grid">' + done.map(s => ({b:book(s.book_id), r:review(id, s.book_id)})).filter(x => x.b).map(x => bk(x.b, '<div class="a">' + (x.r ? stars(x.r.rating) : '') + '</div>')).join('') + '</div>' : '<p class="dim">Ainda sem livros lidos.</p>') + '</section>' +
-      (want.length ? '<section class="sec"><header><h3>Quer ler</h3><span class="dim sm">' + want.length + '</span></header><div class="shelfrow">' + want.map(s => book(s.book_id)).filter(Boolean).map(b => bk(b)).join('') + '</div></section>' : '') +
-      (revs.length ? '<section class="sec"><header><h3>Críticas</h3></header>' + revs.slice(0, 5).map(r => { const b = book(r.book_id); return b ? '<div class="card pad" style="margin-bottom:10px"><b>' + esc(b.title) + '</b> ' + stars(r.rating) + '<p class="sm" style="margin:6px 0 0">' + esc(r.body) + '</p></div>' : ''; }).join('') + '</section>' : '')
-    : '<div class="card lockc"><div class="lockic" aria-hidden="true">' + ic('book') + '</div><b>Siga ' + esc(p.name.split(' ')[0]) + ' para ver tudo</b><p class="sm dim" style="margin:6px 0 14px">O que está a ler, ' + (done.length === 1 ? 'o livro lido' : 'os ' + done.length + ' livros lidos') + ', a lista de quero ler e as críticas.</p><button class="btn" data-act="follow" data-id="' + esc(id) + '">Seguir</button></div>') +
+      (revs.length ? '<section class="sec"><header><h3>Críticas que escreveu</h3></header>' + revs.slice(0, 5).map(r => { const b = book(r.book_id); return b ? '<div class="card pad" style="margin-bottom:10px"><b>' + esc(b.title) + '</b> ' + stars(r.rating) + '<p class="sm" style="margin:6px 0 0">' + esc(r.body) + '</p></div>' : ''; }).join('') + '</section>' : '')
+    : '<div class="card lockc"><div class="lockic" aria-hidden="true">' + ic('book') + '</div><b>Siga ' + esc(p.name.split(' ')[0]) + ' para ver tudo</b><p class="sm dim" style="margin:6px 0 14px">O que está a ler, ' + (done.length === 1 ? 'o livro lido' : 'os ' + done.length + ' livros lidos') + ' e as críticas.</p><button class="btn" data-act="follow" data-id="' + esc(id) + '">Seguir</button></div>') +
     '' + ('' && earned(id).map(badgeById).map(b => '<span class="medal" title="' + esc(b.name) + '" aria-label="' + esc(b.name) + '">' + ic(b.icon) + '</span>').join('') || '<span class="dim">Nenhuma ainda.</span>') + '</div></section>');
 }
 function dayGoal(today){ const g = isPlus(ME.id) ? +prefs().pday || 0 : 0; if (!g) return '';
@@ -2269,18 +2349,31 @@ function plusUntil(){ const p = plusRow(ME.id) || {}; return p.plan === 'lifetim
 function needPlus(why){ if (isPlus(ME.id)) return false; plusSheet(why); return true; }
 const PLANS = [['yearly','Anual','7,99 €','por ano · 0,67 €/mês','Poupe 33%'],['monthly','Mensal','0,99 €','por mês',''],['lifetime','Para sempre','14,99 €','pagamento único','']];
 const PLUS_FEATS_OLD = [['spark','Retrospetiva do ano animada','A sua história de leitura, pronta para partilhar'],['people','Clubes de leitura','Crie clubes privados; os amigos entram grátis'],['quote','Citações e notas','Guarde frases e partilhe-as em cartões bonitos'],['chart','Estatísticas avançadas','Ritmo, previsões e comparação entre anos'],['crown','Selo, moldura e cores','Destaque dourado no perfil e cores para a app'],['target','Meta de páginas por dia','Um objetivo diário para criar o hábito']];
-const PLUS_FEATS = [['rose','Identidade literária','Responda a um questionário e mostre no perfil que tipo de leitor é'],['spark','Retrospetiva do ano completa','A sua história de leitura em ecrãs animados e uma imagem para partilhar'],['chart','Mapa de leitura e estatísticas','Todos os dias em que leu, ritmo, previsão de fim e comparação entre anos'],['people','Criar clubes de leitura','Clubes privados com conversa; os amigos entram grátis com o código'],['quote','Citações e cartões','Guarde frases dos livros e partilhe-as em imagens bonitas'],['target','Meta de páginas por dia','Uma barra no Início mostra quanto já leu hoje e quanto falta'],['crown','Cores, fundos e selo dourado','5 cores e 6 fundos para a app, selo Plus e moldura dourada no perfil']];
-const PLUS_CMP = [['Retrospetiva do ano','2 ecrãs','Completa'],['Identidade literária no perfil','—','✓'],['Mapa de leitura e estatísticas avançadas','—','✓'],['Clubes de leitura','Entrar','Criar'],['Citações e cartões para partilhar','—','✓'],['Meta de páginas por dia','—','✓'],['Cores, fundos da app e selo dourado','—','✓']];
+const PLUS_FEATS = [['rose','Identidade literária','Responda a um questionário e mostre no perfil que tipo de leitor é'],['spark','Retrospetiva do ano completa','A sua história de leitura em ecrãs animados e uma imagem para partilhar'],['chart','Mapa de leitura e estatísticas','Todos os dias em que leu, ritmo, previsão de fim e comparação entre anos'],['people','Criar clubes de leitura','Clubes privados com conversa; os amigos entram grátis com o código'],['quote','Citações e cartões','Guarde frases dos livros e partilhe-as em imagens bonitas'],['target','Meta de páginas por dia','Uma barra no Início mostra quanto já leu hoje e quanto falta'],['globe','Traduzir sinopses sem limite','Sinopses em inglês traduzidas para português de Portugal (sem o Plus são 5 por mês)'],['crown','Cores, fundos e selo dourado','5 cores e 6 fundos para a app, selo Plus e moldura dourada no perfil'],['star','Desafios temáticos','10 desafios novos por ano: clássicos, tijolos com mais de 500 páginas, autores de língua portuguesa e mais'],['heart','Apoia a Leitura Diária','Ajuda a manter a app sem anúncios e a crescer com novidades']];
+const PLUS_CMP = [['Retrospetiva do ano','2 ecrãs','Completa'],['Identidade literária no perfil','—','✓'],['Mapa de leitura e estatísticas avançadas','—','✓'],['Clubes de leitura','Entrar','Criar'],['Citações e cartões para partilhar','—','✓'],['Meta de páginas por dia','—','✓'],['Cores, fundos da app e selo dourado','—','✓'],['Desafios temáticos do ano','—','✓'],['Traduzir sinopses','5 por mês','Sem limite']];
 const PLUS_WHY = {identity:'Construa a sua identidade literária: responda a 10 perguntas e mostre no perfil o tipo de leitor que é.', stats:'Veja o seu ritmo de leitura, quando vai acabar cada livro e como está a comparar com o ano passado.', quotes:'Guarde as frases de que gosta e partilhe-as em cartões bonitos.', pday:'Defina quantas páginas quer ler por dia e acompanhe o hábito.', clubs:'Crie clubes de leitura privados. Os seus amigos entram grátis com o código.', retro:'Desbloqueie a sua retrospetiva completa e partilhe-a.'};
 let plusPlan = 'yearly', openClubId = null, retro = null;
+function settingsSheet(){ if (!ME) return; const on = isPlus(ME.id);
+  openSheet('<div class="setsheet"><h2>Definições</h2>' +
+    '<h3 style="margin:18px 0 8px">Lembrete e idioma</h3><div class="card pad">' +
+      '<div class="row" style="gap:10px"><div style="flex:1;min-width:0"><b>Lembrete diário</b><div class="sm dim">Se ainda não marcou páginas nesse dia</div></div>' +
+      '<select id="rhour" class="in" style="width:auto;min-height:40px;padding:4px 8px" aria-label="Hora do lembrete">' + [7,8,12,13,18,19,20,21,22,23].map(h => '<option value="' + h + '"' + (prefs().hour === h ? ' selected' : '') + '>' + h + 'h</option>').join('') + '</select>' +
+      '<button class="switch" role="switch" data-act="remind" aria-checked="' + !!prefs().remind + '" aria-label="Lembrete diário"><i aria-hidden="true"></i></button></div>' +
+      '<div class="row" style="margin-top:14px;gap:10px"><b style="flex:1">Idioma</b><div class="seg mini" data-notr>' + [['pt','PT'],['en','EN']].map(([k, t]) => '<button class="' + (lang() === k ? 'on' : '') + '" data-act="lang" data-v="' + k + '" aria-pressed="' + (lang() === k) + '" aria-label="' + (k === 'pt' ? 'Português' : 'English') + '">' + t + '</button>').join('') + '</div></div></div>' +
+    '<h3 style="margin:22px 0 8px">Privacidade</h3><div class="card pad">' + ([['reading_private','O que estou a ler','Outras pessoas veem os livros que está a ler agora. Desligue para mostrar só quando terminar.'],['likes_off','Gostos','Outras pessoas podem pôr gosto nas suas atividades.'],['comments_off','Comentários','Outras pessoas podem comentar as suas atividades.']].map(([k, t, d], i) => '<div class="row"' + (i ? ' style="margin-top:14px"' : '') + '><div style="flex:1"><b>' + t + '</b><div class="sm dim">' + d + '</div></div><button class="switch" role="switch" data-act="priv" data-v="' + k + '" aria-checked="' + !ME[k] + '" aria-label="' + t + '"><i aria-hidden="true"></i></button></div>').join('') + '<p class="sm dim" style="margin:14px 0 0">A sua lista «Quero ler» é só sua: mais ninguém a vê.</p>') + '</div>' +
+    '<button class="btn ' + (on ? 'ghost' : 'gold') + '" style="width:100%;margin-top:16px" data-act="plusopen">' + (on ? 'O meu Plus' : 'Ver o Plus') + '</button></div>'); }
 function plusSheet(why){
   const on = isPlus(ME.id), p = plusRow(ME.id) || {};
-  openSheet('<div class="plushero"><span class="plusb lg">Plus</span><h2>Leitura Diária Plus</h2><p class="dim">' + esc(why || (on ? 'O Plus está ativo ' + plusUntil() + '. Obrigado por apoiar a Leitura Diária!' : 'Leia mais, perceba melhor os seus hábitos e leia com os amigos.')) + '</p></div>' + (on ? plusPanel() + '<h3 style="margin:24px 0 4px">O que o Plus lhe dá</h3>' : '') +
-    '<div class="pfeats">' + PLUS_FEATS.map(([i, t, d]) => '<div class="pfeat"><span class="medal">' + ic(i) + '</span><div><b>' + t + '</b><small>' + d + '</small></div></div>').join('') + '</div>' +
-    (on ? '' : '<p class="sm dim" style="margin:18px 0 0">A estante, o desafio, as conquistas, as críticas e os números continuam grátis. Isto é o que só o Plus tem:</p>') + '<table class="cmpt"><thead><tr><th>Só no Plus</th><th>Grátis</th><th>Plus</th></tr></thead><tbody>' + PLUS_CMP.map(([t, f, p]) => '<tr><td>' + t + '</td><td class="' + (f === '—' ? 'n' : '') + '">' + f + '</td><td class="y">' + p + '</td></tr>').join('') + '</tbody></table>' +
-    (on && p.plan !== 'trial' && p.plan !== 'convite' ? '' : '<div class="plans" role="radiogroup" aria-label="Planos">' + PLANS.map(([k, n, pr, s, tag]) => '<button type="button" role="radio" class="plan" data-act="plan" data-v="' + k + '" aria-checked="' + (plusPlan === k) + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + n + '</b><span class="pp">' + pr + '</span><small>' + s + '</small></button>').join('') + '</div>' +
-    (!trialUsed() ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plustrial">Experimentar 3 dias grátis</button><p class="note" style="text-align:center">Sem cartão e sem cobranças: ao fim de 3 dias o Plus desliga-se sozinho, a não ser que escolha um plano.</p>'
-      : '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plusbuy">' + (on ? 'Continuar com o Plus' : 'Assinar o Plus') + '</button><p class="note" style="text-align:center">Pagamento seguro pela Google Play. Pode cancelar quando quiser.</p>')));
+  const TOP = ['Retrospetiva do ano completa','Mapa de leitura e estatísticas avançadas','Desafios temáticos todos os anos','Traduzir sinopses sem limite','Criar clubes de leitura com amigos','Identidade literária, cores e fundos'];
+  const plans = (on && p.plan !== 'trial' && p.plan !== 'convite') ? '' : '<div class="plans" role="radiogroup" aria-label="Planos">' + PLANS.map(([k, n, pr, sb, tag]) => '<button type="button" role="radio" class="plan" data-act="plan" data-v="' + k + '" aria-checked="' + (plusPlan === k) + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + n + '</b><span class="pp">' + pr + '</span><small>' + sb + '</small></button>').join('') + '</div>';
+  const cta = !trialUsed() ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plustrial">Experimentar 3 dias grátis</button><p class="note" style="text-align:center">Sem cartão e sem cobranças: ao fim de 3 dias o Plus desliga-se sozinho, a não ser que escolha um plano.</p>'
+    : (plans ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plusbuy">' + (on ? 'Continuar com o Plus' : 'Assinar o Plus') + '</button><p class="note" style="text-align:center">Pagamento seguro pela Google Play. Cancele quando quiser, nas definições da Google Play.</p>' : '');
+  openSheet('<div class="plushero"><span class="plusb lg">Plus</span><h2 style="hyphens:manual">' + (on ? 'Leitura Diária Plus' : 'Tire mais da leitura') + '</h2><p class="dim">' + esc(why || (on ? 'O Plus está ativo ' + plusUntil() + '. Obrigado por apoiar a Leitura Diária!' : 'Tudo o que precisa para criar o hábito, perceber o que lê e ler com os amigos.')) + '</p></div>' +
+    (on ? plusPanel() : '<ul class="pcheck">' + TOP.map(t => '<li>' + ic('check', 3) + '<span>' + t + '</span></li>').join('') + '</ul>' + plans + cta) +
+    '<h3 style="margin:26px 0 4px">' + (on ? 'O que o Plus lhe dá' : 'Tudo o que inclui') + '</h3><div class="pfeats">' + PLUS_FEATS.map(([i, t, d]) => '<div class="pfeat"><span class="medal">' + ic(i) + '</span><div><b>' + t + '</b><small>' + d + '</small></div></div>').join('') + '</div>' +
+    '<p class="sm dim" style="margin:18px 0 0">A estante, o desafio do ano, as conquistas, as críticas e os números continuam sempre grátis.</p>' +
+    (on ? plans + cta : '') +
+    '<div class="plinks"><button data-act="plusrestore">Restaurar compra</button><button data-act="terms">Termos</button><button data-act="privacy">Privacidade</button></div>');
 }
 async function plusTrial(){
   try { if (backend.startTrial) await backend.startTrial(); else { if (plusRow(ME.id)) throw new Error('TRIAL_USED'); put('plus', {user_id:ME.id, plan:'trial', until:new Date(NOW() + 3 * DAY).toISOString(), trial_used:true}); }
@@ -2411,8 +2504,8 @@ function advStats(){ const u = ME.id, y = ui.year, inY = l => new Date(l.day + '
   const heat = '<h3 style="margin:4px 0 8px">Mapa de leitura de ' + y + '</h3><div class="heat" role="img" aria-label="Dias em que leu em ' + y + '">' + cells + '</div><div class="heatk">menos <i style="background:var(--surface-2)"></i><i class="l1" style="background:rgba(var(--grgb,232,180,92),.3)"></i><i style="background:rgba(var(--grgb,232,180,92),.55)"></i><i style="background:rgba(var(--grgb,232,180,92),.8)"></i><i style="background:var(--g1,#f3c26e)"></i> mais</div>';
   const box = heat + '<div class="kpis"><div class="kpi"><b>' + perDay + '</b><span>páginas por dia de leitura</span></div><div class="kpi"><b>' + days + '</b><span>dias com leitura</span></div><div class="kpi"><b>' + (wmax ? WD[wd.indexOf(wmax)] : '—') + '</b><span>dia em que lê mais</span></div><div class="kpi"><b>' + diff(a.pages, b.pages) + '</b><span>páginas vs. ' + (y - 1) + '</span></div></div>' +
     (fc ? '<h3 style="margin-top:18px">Previsão de fim</h3>' + fc : '');
-  return '<section class="sec card pad advs' + (on ? '' : ' locked') + '"><header><h2>Estatísticas avançadas</h2><span class="plusb">Plus</span></header><div class="advin"' + (on ? '' : ' aria-hidden="true" inert') + '>' + box + '</div>' +
-    (on ? '' : '<div class="lockov"><p>Mapa de leitura do ano, ritmo, previsões de fim e comparação com o ano anterior.</p><button class="btn gold sm" data-act="plusopen" data-v="stats">Desbloquear com o Plus</button></div>') + '</section>'; }
+  if (!on) return '<section class="sec card"><button class="foldh" data-act="plusopen" data-v="stats"><h2>Estatísticas avançadas</h2><span class="plusb">Plus</span><span class="chv">' + ic('chev') + '</span></button><p class="sm dim" style="margin:0 18px 16px">Mapa de leitura do ano, ritmo, previsões de fim e comparação com o ano anterior.</p></section>';
+  return fold('adv', 'Estatísticas avançadas', '<span class="plusb">Plus</span>', box); }
 
 /* Citações e notas */
 function quotesSec(id){ const e = entry(ME.id, id), qs = (D.quotes || []).filter(q => q.user_id === ME.id && q.book_id === id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -2492,7 +2585,8 @@ function clubProposeSheet(id){ const c = D.clubs.find(x => x.id === id); if (!c)
   openSheet('<h2>Propor um livro</h2><p class="dim">Escolha um ou mais livros da sua estante. Os que já propôs continuam na votação.</p>' + (bs.length ? '<div class="card list">' + bs.filter(b => !(D.club_votes || []).some(v => v.club_id === id && v.book_id === b.id)).map(b => '<button class="li" data-act="clubvote" data-id="' + esc(id) + '" data-v="' + esc(b.id) + '">' + cover(b, 'width:38px;flex:none') + '<div style="flex:1"><b>' + esc(b.title) + '</b><div class="sm dim">' + esc(b.author || '') + '</div></div></button>').join('') + '</div>' : '<div class="card empty"><p>Ponha primeiro livros na estante («Quero ler»), em Explorar.</p></div>') +
     '<button class="btn ghost sm" style="margin-top:14px" data-act="club" data-id="' + esc(id) + '">Voltar ao clube</button>'); }
 
-function render(){ TABLES.forEach(t => { if (!Array.isArray(D[t])) D[t] = []; }); if (ME && !(D.birth || {})[ME.id] && ui.birthAsked !== ME.id) setTimeout(askBirthIfMissing, 1200);
+function render(){ if ($('#sheet.on .setsheet')) setTimeout(settingsSheet, 0);
+ TABLES.forEach(t => { if (!Array.isArray(D[t])) D[t] = []; }); if (ME && !(D.birth || {})[ME.id] && ui.birthAsked !== ME.id) setTimeout(askBirthIfMissing, 1200);
   document.documentElement.lang = lang(); applyLook(); if (!D.activity_comments) D.activity_comments = []; applyPT(); setTimeout(() => document.querySelectorAll('.hero').forEach(coverflow), 30);
   const app = $('#app'), nav = $('#tabs');
   if (!ME) { nav.hidden = true; app.innerHTML = '<main>' + viewAuth() + '</main>'; return; }
@@ -2666,6 +2760,8 @@ document.addEventListener('click', async e => {
     case 'rate': { $('#rv').value = v; document.querySelectorAll('.starin button').forEach((b, i) => { b.classList.toggle('on', i < +v); b.setAttribute('aria-checked', String(i + 1 === +v)); }); break; }
     case 'addpg': { const i = $('#pg'); i.value = Math.min(+i.max || 99999, (+i.value || 0) + +v); break; }
     case 'goal': goalSheet(); break;
+    case 'settings': settingsSheet(); break;
+    case 'plusrestore': if (A && A.restorePlus) A.restorePlus(); else { toast('A verificar…'); if (backend.pull && ME) { await backend.pull(ME.id).catch(() => {}); render(); } toast(isPlus(ME.id) ? 'O seu Plus está ativo.' : 'Não encontrámos nenhuma compra nesta conta.'); } break;
     case 'plusopen': plusSheet(PLUS_WHY[v]); break;
     case 'plan': plusPlan = v; document.querySelectorAll('.plan').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === v))); break;
     case 'plustrial': plusTrial(); break;
@@ -2713,6 +2809,8 @@ document.addEventListener('click', async e => {
     case 'remind': setReminder(!prefs().remind, +($('#rhour') || {}).value || prefs().hour); break;
     case 'report': { D.hidden = (D.hidden || []).concat(id); saveDevice(); toast('Crítica denunciada e ocultada.'); if (openBookId) bookSheet(openBookId); break; }
     case 'quickadd': { const b = remote[id] && !book(id) ? ensureBook(remote[id]) : book(id); if (b) setShelf(b.id, 'quero'); break; }
+    case 'translate': { const b = book(openBookId) || remote[openBookId]; if (b) await translateSyn(b, el); break; }
+    case 'untranslate': { const b = book(openBookId) || remote[openBookId]; if (b) { b.trOn = false; const x = $('#syn'); if (x) x.innerHTML = synopsis(b); } break; }
     case 'synmore': { const sn = el.closest('.syn'); const open = sn.classList.toggle('open'); el.textContent = open ? 'Ler menos' : 'Ler mais'; break; }
     case 'cats': catSheet(); break;
     case 'lang': { if (lang() === v) break; prefs().lang = v; saveDevice(); document.documentElement.lang = v; render(); toast(v === 'en' ? 'Language changed.' : 'Idioma alterado.'); break; }
@@ -2729,6 +2827,7 @@ document.addEventListener('click', async e => {
     case 'follow': toggleFollow(id); break;
     case 'like': toggleLike(id); break;
     case 'cmts': commentsSheet(id); break;
+    case 'fold': ui.fold = Object.assign({}, ui.fold, {[v]:!(ui.fold || {})[v]}); render(); break;
     case 'bdmore': ui.bdOpen = !ui.bdOpen; render(); break;
     case 'cmtdel': { const c = (D.activity_comments || []).find(x => x.id === id); if (c) { del('activity_comments', {id}); render(); commentsSheet(c.activity_id); toast('Comentário apagado.'); } break; }
     case 'priv': { const on = !ME[v]; ME = put('profiles', Object.assign({}, ME, {[v]:on})); toast(v === 'reading_private' ? (on ? 'O que está a ler fica só para si. Os outros veem quando terminar.' : 'Os outros já podem ver o que está a ler.') : v === 'likes_off' ? (on ? 'Gostos desligados: ninguém pode pôr gosto nas suas atividades.' : 'Gostos ligados.') : (on ? 'Comentários desligados nas suas atividades.' : 'Comentários ligados.')); render(); break; }
@@ -2739,8 +2838,7 @@ document.addEventListener('click', async e => {
         o.innerHTML = '<b style="color:var(--accent)">' + (r.status === 'ok' ? 'Plus ativado! ' : 'Já recebeu este prémio. ') + '</b>Plus ' + esc(plusUntil()) + '.'; if (r.status === 'ok') { toast('Ganhou um mês de Plus!'); render(); } }
       else if (r.status === 'faltam') o.textContent = 'Ainda contam ' + r.invites + ' amigos confirmados. Faltam ' + (10 - r.invites) + '.';
       else o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } catch (x) { o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } el.disabled = false; break; }
-    case 'privacy': openUrl(SITE + '/privacidade.html'); break;
-    case 'terms': openUrl(SITE + '/termos.html'); break;
+    case 'privacy': case 'terms': { const u = SITE + (act === 'privacy' ? '/privacidade.html' : '/termos.html'); if (!openUrl(u) && !window.open(u, '_blank')) location.href = u; break; }
     case 'delaccount': deleteSheet(); break;
     case 'unlink': D.config = {url:'', key:''}; saveDevice(); toast('Modo local. A reiniciar…'); setTimeout(() => location.reload(), 700); break;
     case 'logout': await backend.signOut(); closeSheet(); location.hash = ''; render(); break;
@@ -2792,7 +2890,7 @@ document.addEventListener('submit', async e => {
   if (f.id === 'cform') { const url = $('#cu').value.trim().replace(/\/+$/, ''), key = $('#ck').value.trim(); if (!/^https:\/\/.+/.test(url) || key.length < 20) { $('#cerr').textContent = 'Confira o URL (começa por https://) e a anon key.'; return; }
     D.config = {url, key}; saveDevice(); toast('A ligar ao Supabase…'); setTimeout(() => location.reload(), 700); }
   if (f.id === 'bform') { const v = $('#bd').value, m = birthError(v); if (m) { $('#bderr').textContent = m; $('#bd').focus(); return; }
-    setBirth(v); toast(isAdultUser() ? 'Data guardada. Já pode ativar os livros +18 aqui.' : 'Data guardada.'); render(); return; }
+    setBirth(v); closeSheet(); toast('Data guardada.'); render(); return; }
   if (f.id === 'aform') {
     const reg = ui.authTab === 'criar', email = $('#ae').value.trim(), pass = $('#ap').value, name = reg ? $('#an').value.trim() : '';
     const err = m => { ui.authErr = m; $('#aerr').textContent = m; };
@@ -2850,11 +2948,12 @@ window.__ldCallback = () => {}; window.__ldRefresh = () => render(); window.__ld
   const saved = readDevice();
   if (saved && saved.v4) D = Object.assign(blank(), saved.v4);
   else if (saved && Array.isArray(saved.books) && saved.books.length) D.legacy = {books:saved.books, entries:saved.entries || [], sources:saved.sources || [], settings:saved.settings || {}};
-  const url = (D.config && D.config.url) || SUPABASE_URL, key = (D.config && D.config.key) || SUPABASE_ANON_KEY;
+  const url = DEMO_MODE ? '' : (D.config && D.config.url) || SUPABASE_URL, key = DEMO_MODE ? '' : (D.config && D.config.key) || SUPABASE_ANON_KEY;
   backend = Local;
   if (url && key) { for (let i = 0; i < 3 && backend === Local; i++) { try { const s = Supa(url, key); await s.init(); backend = s; } catch (err) { if (i < 2) await new Promise(r => setTimeout(r, 1500)); } }
     if (backend === Local) setTimeout(() => toast('Sem ligação ao servidor. Verifique a internet.'), 300); }
   if (backend === Local) await Local.init();
+  if (DEMO_MODE && !ME) { try { await Local.signIn(DEMO.email, DEMO.pass); route = 'inicio'; setTimeout(() => toast('Conta de demonstração: nada do que fizer aqui fica guardado.'), 800); } catch (e) {} }
   if (ME) { importLegacy(); syncBadgesSilently(); }
   go(); setTimeout(checkReminder, 1500);
   if (backend.name === 'supabase') { try { const p = A && A.pendingAuth ? A.pendingAuth() : ''; if (p) window.__ldAuth(p); } catch (e) {}
