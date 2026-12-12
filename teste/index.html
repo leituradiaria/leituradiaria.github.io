@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="105">
+<meta name="ld-web" content="106">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1921,34 +1921,44 @@ async function translateSyn(b, btn){ const k = trK(b), kb = ccKey(b), t = b.syno
 }
 function synopsis(b, done){
   const t = b.synopsis || b.description || '';
-  if (!t) return b.synFetched || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
+  if (!t) return b.synFetched === 2 || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
   const tr = b.trOn !== false && TRC[trK(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
   const trBtn = tr ? '<div class="sm dim" style="margin-top:8px">Tradução automática · <button class="lnk" data-act="untranslate">Ver original</button></div>'
     : enText(t) && lang() !== 'en' ? '<div class="sm" style="margin-top:8px"><button class="lnk" data-act="translate">Traduzir</button>' + (ME && !isPlus(ME.id) ? (trLeft() == null ? (loadTrLeft(), '') : ' <span class="dim">· ' + (trLeft() ? 'restam ' + trLeft() + ' este mês' : 'sem traduções grátis este mês') + '</span>') : '') + '</div>' : '';
   return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + trBtn + (b.synopsis && b.synSrc && !tr ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
 }
 const isPt = t => (String(t).toLowerCase().match(/\b(não|uma|que|com|para|é|seu|sua|mais|como|dos|das)\b/g) || []).length >= 6;
+let gbSynOff = 0; // quota diária da Google Books esgotada: não insiste durante 10 minutos
+const cleanSyn = d => unent(String(d || '')).replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+/* Sinopse: procura em várias fontes, por esta ordem, e fica com a primeira boa:
+   Google Books (em português) → Apple Books Portugal → Open Library → Apple Books EUA → Google Books (em inglês).
+   As sinopses em inglês aparecem com o botão «Traduzir». */
 async function fetchSynopsis(id){
-  const b = book(id) || remote[id]; if (!b || b.synFetched || (b.description || '').length > 600) return;
-  let ok = false;
-  try {
-    const q = 'intitle:' + b.title.split(':')[0] + (b.author ? '+inauthor:' + b.author.split(',')[0] : '');
-    let best = '';
-    for (const lr of ['&langRestrict=pt', '']) {
-      const r = await withTimeout(fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&q=' + encodeURIComponent(q) + lr), 7000); const j = await r.json();
-      (j.items || []).forEach(it => { const d = String((it.volumeInfo || {}).description || '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').trim(); if (isPt(d) && d.length > best.length) best = d; });
-      if (best) break;
-    }
-    ok = true;
-    if (best.length > (b.description || '').length + 40) { b.synopsis = best.slice(0, 4000); b.synSrc = 'Google Books'; }
+  const b = book(id) || remote[id]; if (!b || b.synFetched === 2 || (b.description || '').length > 600) return;
+  const cur = (b.description || '').length, good = d => d && d.length >= 80 && d.length > cur + 40, t = b.title.split(':')[0].trim(), au = (b.author || '').split(',')[0].trim();
+  let answered = 0, enBest = '', got = '', src = '';
+  const take = (d, from) => { d = cleanSyn(d); if (!got && good(d) && (isPt(d) || enText(d))) { got = d.slice(0, 4000); src = from; } }; // só português ou inglês
+  if (Date.now() - gbSynOff > 600e3) try {
+    const r = await withTimeout(fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&q=' + encodeURIComponent('intitle:' + t + (au ? '+inauthor:' + au : ''))), 7000), j = await r.json();
+    if (j.error) { gbSynOff = Date.now(); throw 0; } answered++;
+    let best = ''; (j.items || []).forEach(it => { const d = cleanSyn((it.volumeInfo || {}).description); if (isPt(d) && d.length > best.length) best = d; else if (enText(d) && d.length > enBest.length) enBest = d; });
+    take(best, 'Google Books');
   } catch (e) {}
-  if (!b.synopsis) try {
-    const t = b.title.split(':')[0], j = await getJSON('https://itunes.apple.com/search?media=ebook&entity=ebook&country=pt&limit=10&term=' + encodeURIComponent(t + (b.author ? ' ' + b.author.split(',')[0] : '')), 7000);
-    const x = (j.results || []).find(x => titleOk(x.trackName, t) && String(x.description || '').length > (b.description || '').length + 40);
-    if (x) { b.synopsis = unent(String(x.description)).replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000); b.synSrc = 'Apple Books'; }
-    ok = true;
-  } catch (e) { /* sem rede: fica a descrição curta e tenta de novo noutra altura */ }
-  b.synFetched = ok; if (book(id) && ok) saveDevice();
+  const apple = async (country) => { try {
+    const j = await getJSON('https://itunes.apple.com/search?media=ebook&entity=ebook&country=' + country + '&limit=10&term=' + encodeURIComponent(t + (au ? ' ' + au : '')), 8000); answered++;
+    (j.results || []).filter(x => titleOk(x.trackName, t)).map(x => cleanSyn(x.description)).sort((p, q) => isPt(q) - isPt(p)).forEach(d => take(d, 'Apple Books'));
+  } catch (e) {} };
+  if (!got) await apple('pt');
+  if (!got) try {
+    let key = String(b.id || '').startsWith('ol:') ? b.id.slice(3) : '';
+    if (!key) { const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(t + (au ? ' ' + au : '')) + '&limit=3&fields=key,title', 9000); const d = (j.docs || []).find(d => titleOk(d.title, t)); key = d ? String(d.key).replace('/works/', '') : ''; }
+    if (key) { const w = await withTimeout(fetch('https://openlibrary.org/works/' + key + '.json').then(r => r.json()), 9000), d = typeof w.description === 'string' ? w.description : (w.description || {}).value; take(String(d || '').split(/\n-{3,}|\n\*{3,}|\(\[source\]/)[0], 'Open Library'); }
+    answered++;
+  } catch (e) {}
+  if (!got) await apple('us');
+  if (!got) take(enBest, 'Google Books');
+  if (got) { b.synopsis = got; b.synSrc = src; }
+  b.synFetched = got || answered >= 2 ? 2 : false; if (book(id) && b.synFetched) saveDevice();
   if (openBookId === id) { const el = $('#syn'); if (el) el.innerHTML = synopsis(b, true); }
 }
 /* ===== Links de afiliado =====
