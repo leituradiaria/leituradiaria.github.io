@@ -5,8 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="106">
-<meta name="ld-native" content="88">
+<meta name="ld-web" content="107">
+<meta name="ld-native" content="90">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
 <meta name="theme-color" content="#16100a" media="(prefers-color-scheme: light)">
@@ -1281,33 +1281,35 @@ function importRows(txt){
   const H = R[0].map(h => normT(h)), col = (...names) => { for (const n of names) { const i = H.findIndex(h => h === n); if (i >= 0) return i; } for (const n of names) { const i = H.findIndex(h => h.includes(n)); if (i >= 0) return i; } return -1; };
   const cT = col('title', 'titulo', 'nome do livro', 'livro'), cA = col('author', 'authors', 'autor', 'autores', 'author l f'), cI13 = col('isbn13', 'isbn uid', 'isbn'), cI = col('isbn'),
     cR = col('my rating', 'star rating', 'rating', 'nota', 'avaliacao', 'classificacao'), cS = col('exclusive shelf', 'read status', 'shelf', 'status', 'estado', 'estante'),
-    cD = col('date read', 'last date read', 'data de leitura', 'lido em'), cP = col('number of pages', 'pages', 'paginas', 'n paginas'), cY = col('year published', 'original publication year', 'ano'), cV = col('my review', 'review', 'critica', 'opiniao');
+    cD = col('date read', 'last date read', 'end', 'end date', 'date finished', 'finished', 'data de fim', 'fim', 'data de leitura', 'lido em'), cSt = col('start', 'start date', 'date started', 'inicio', 'data de inicio'), cImg = col('image url', 'cover', 'cover url', 'capa'), cDs = col('description', 'descricao', 'sinopse'), cTg = col('tags', 'genres', 'generos', 'categorias'), cP = col('number of pages', 'pages', 'paginas', 'n paginas'), cY = col('year published', 'original publication year', 'ano'), cV = col('my review', 'review', 'comment', 'comments', 'notes', 'critica', 'opiniao', 'comentario');
   if (cT < 0) return {err:'O ficheiro precisa de uma coluna com o título do livro (Title ou Título).'};
-  const ST = s => { s = normT(s); return /currently|reading|a ler|lendo|lendo agora/.test(s) ? 'lendo' : /to read|to-read|quero|want|wish|para ler|ler depois/.test(s) ? 'quero' : /^read$|^lido|^lidos|finished|terminad|^read /.test(s) || s === 'read' ? 'lido' : ''; };
+  const ST = s => { s = normT(s); return /currently|reading|a ler|lendo|lendo agora/.test(s) ? 'lendo' : /to read|to-read|quero|want|wish|para ler|ler depois/.test(s) ? 'quero' : /^read$|^lido|^lidos|finished|terminad|^read /.test(s) || s === 'read' ? 'lido' : /gave up|abandon|dnf|did not finish|desisti|nao terminad/.test(s) ? 'desisti' : ''; };
   const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
-  const out = [];
+  const out = []; let gaveUp = 0;
+  const day = v => { let d = v.replace(/\//g, '-'); if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(d)) { const [a, b, y] = d.split('-'); d = y + '-' + b.padStart(2, '0') + '-' + a.padStart(2, '0'); } return /^\d{4}-\d{1,2}-\d{1,2}/.test(d) ? d.replace(/^(\d{4})-(\d{1,2})-(\d{1,2}).*/, (m, y, mo, dd) => y + '-' + mo.padStart(2, '0') + '-' + dd.padStart(2, '0')) : ''; };
   for (const r of R.slice(1, 3001)) { const title = g(r, cT).replace(/\s+/g, ' ').replace(/\s*\([^)]*#\d+(\.\d+)?\)\s*$/, ''); if (!title) continue;
     const isbn = (g(r, cI13) || g(r, cI)).replace(/[^0-9Xx]/g, ''); let st = cS >= 0 ? ST(g(r, cS)) : ''; const rating = Math.round(parseFloat(g(r, cR).replace(',', '.')) || 0);
-    let d = g(r, cD).replace(/\//g, '-'); if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(d)) { const [a, b, y] = d.split('-'); d = y + '-' + b.padStart(2, '0') + '-' + a.padStart(2, '0'); } d = /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : '';
+    const d = day(g(r, cD)), ds = day(g(r, cSt));
+    if (st === 'desisti') { gaveUp++; continue; } // livros que a pessoa abandonou não entram na estante
     if (!st) st = d || rating ? 'lido' : 'quero';
-    out.push({title, author:g(r, cA).replace(/\s+/g, ' '), isbn:/^(97[89])?\d{9}[\dX]$/i.test(isbn) ? isbn : '', status:st, rating:Math.min(5, Math.max(0, rating)), date:d, pages:parseInt(g(r, cP)) || 0, year:parseInt(g(r, cY)) || null, review:g(r, cV).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').slice(0, 2000)}); }
-  return {rows:out}; }
+    out.push({title, author:g(r, cA).replace(/\s+/g, ' '), isbn:/^(97[89])?\d{9}[\dX]$/i.test(isbn) ? isbn : '', status:st, rating:Math.min(5, Math.max(0, rating)), date:d, pages:parseInt(g(r, cP)) || 0, year:parseInt(g(r, cY)) || null, start:ds, cover:/^https:\/\//.test(g(r, cImg)) ? g(r, cImg) : '', description:g(r, cDs).length > 40 ? g(r, cDs).slice(0, 4000) : '', review:g(r, cV).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').slice(0, 2000)}); }
+  return {rows:out, gaveUp}; }
 async function runImport(txt){
   const res = importRows(txt); if (res.err) { toast(res.err); return; } const L = res.rows; if (!L.length) { toast('Não encontrámos livros neste ficheiro.'); return; }
   const now = iso(NOW()), books = [], shelves = [], reviews = []; let added = 0, skipped = 0;
   const key = (t, a) => normT(String(t).split(/[:(]/)[0]) + '|' + normT(String(a || '').split(',')[0]).split(' ').pop();
   const idx = new Map(D.books.map(b => [key(b.title, b.author), b]));
-  for (const o of L) { let b = (o.isbn && D.books.find(x => String(x.isbn || '').replace(/[^0-9X]/gi, '') === o.isbn)) || idx.get(key(o.title, o.author));
-    if (!b) { b = {id:'imp:' + (o.isbn || uuid()), title:o.title, author:o.author, year:o.year, pages:o.pages, genres:[], description:'', cover_key:'', cover_url:'', isbn:o.isbn, source:'Importado'}; D.books.push(b); books.push(b); idx.set(key(o.title, o.author), b); }
+  for (const o of L) { let b = (o.isbn && D.books.find(x => String(x.isbn || '').replace(/[^0-9X]/gi, '') === o.isbn && key(x.title, '') === key(o.title, ''))) || idx.get(key(o.title, o.author));
+    if (!b) { const bid = 'imp:' + (o.isbn && !D.books.some(x => x.id === 'imp:' + o.isbn) ? o.isbn : uuid()); b = {id:bid, title:o.title, author:o.author, year:o.year, pages:o.pages, genres:[], description:o.description || '', cover_key:'', cover_url:o.cover || '', isbn:o.isbn, source:'Importado'}; D.books.push(b); books.push(b); idx.set(key(o.title, o.author), b); }
     const cur = entry(ME.id, b.id); if (cur && cur.status === 'lido') { skipped++; continue; }
     const fin = o.status === 'lido' ? (o.date ? o.date + 'T20:00:00.000Z' : now) : null;
-    const sh = {user_id:ME.id, book_id:b.id, status:o.status, progress:o.status === 'lido' ? (b.pages || 0) : (cur ? cur.progress || 0 : 0), started_at:o.status === 'quero' ? null : (cur && cur.started_at) || fin || now, finished_at:fin, added_at:(cur && cur.added_at) || now, updated_at:now};
+    const sh = {user_id:ME.id, book_id:b.id, status:o.status, progress:o.status === 'lido' ? (b.pages || 0) : (cur ? cur.progress || 0 : 0), started_at:o.status === 'quero' ? null : (cur && cur.started_at) || (o.start ? o.start + 'T09:00:00.000Z' : '') || fin || now, finished_at:fin, added_at:(cur && cur.added_at) || now, updated_at:now};
     const i = D.shelves.findIndex(x => x.user_id === ME.id && x.book_id === b.id); if (i >= 0) D.shelves[i] = Object.assign({}, D.shelves[i], sh); else D.shelves.push(sh); shelves.push(sh);
     if (o.rating && !myReview(b.id)) { const rv = {user_id:ME.id, book_id:b.id, rating:o.rating, body:o.review || '', created_at:fin || now, updated_at:now}; D.reviews.push(rv); reviews.push(rv); }
     added++; }
   if (backend.bulk) { await backend.bulk('books', books); await backend.bulk('shelves', shelves); await backend.bulk('reviews', reviews); } else saveDevice();
   closeSheet(); syncBadgesSilently(); render();
-  toast('Importámos ' + plural(added, 'livro', 'livros') + (skipped ? ' (' + (skipped === 1 ? '1 já estava como lido' : skipped + ' já estavam como lidos') + ')' : '') + '. As capas vão aparecendo.'); }
+  toast('Importámos ' + plural(added, 'livro', 'livros') + (skipped ? ' (' + (skipped === 1 ? '1 já estava como lido' : skipped + ' já estavam como lidos') + ')' : '') + (res.gaveUp ? '. ' + (res.gaveUp === 1 ? '1 livro abandonado ficou de fora' : res.gaveUp + ' livros abandonados ficaram de fora') : '') + '. As capas vão aparecendo.'); }
 function importSheet(){
   openSheet('<h2>Importar livros</h2><p class="dim">Traga a sua estante do Goodreads, do StoryGraph ou de outra app. Os livros, o estado (lido, a ler, quero ler), as notas e as datas de leitura entram na sua estante.</p>' +
     '<div class="card pad" style="margin-top:14px"><b>Goodreads</b><div class="sm dim" style="margin-top:4px">No site goodreads.com: My Books → Import and export → Export Library. Quando ficar pronto, descarregue o ficheiro CSV.</div></div>' +
@@ -1921,34 +1923,44 @@ async function translateSyn(b, btn){ const k = trK(b), kb = ccKey(b), t = b.syno
 }
 function synopsis(b, done){
   const t = b.synopsis || b.description || '';
-  if (!t) return b.synFetched || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
+  if (!t) return b.synFetched === 2 || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
   const tr = b.trOn !== false && TRC[trK(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
   const trBtn = tr ? '<div class="sm dim" style="margin-top:8px">Tradução automática · <button class="lnk" data-act="untranslate">Ver original</button></div>'
     : enText(t) && lang() !== 'en' ? '<div class="sm" style="margin-top:8px"><button class="lnk" data-act="translate">Traduzir</button>' + (ME && !isPlus(ME.id) ? (trLeft() == null ? (loadTrLeft(), '') : ' <span class="dim">· ' + (trLeft() ? 'restam ' + trLeft() + ' este mês' : 'sem traduções grátis este mês') + '</span>') : '') + '</div>' : '';
   return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + trBtn + (b.synopsis && b.synSrc && !tr ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
 }
 const isPt = t => (String(t).toLowerCase().match(/\b(não|uma|que|com|para|é|seu|sua|mais|como|dos|das)\b/g) || []).length >= 6;
+let gbSynOff = 0; // quota diária da Google Books esgotada: não insiste durante 10 minutos
+const cleanSyn = d => unent(String(d || '')).replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+/* Sinopse: procura em várias fontes, por esta ordem, e fica com a primeira boa:
+   Google Books (em português) → Apple Books Portugal → Open Library → Apple Books EUA → Google Books (em inglês).
+   As sinopses em inglês aparecem com o botão «Traduzir». */
 async function fetchSynopsis(id){
-  const b = book(id) || remote[id]; if (!b || b.synFetched || (b.description || '').length > 600) return;
-  let ok = false;
-  try {
-    const q = 'intitle:' + b.title.split(':')[0] + (b.author ? '+inauthor:' + b.author.split(',')[0] : '');
-    let best = '';
-    for (const lr of ['&langRestrict=pt', '']) {
-      const r = await withTimeout(fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&q=' + encodeURIComponent(q) + lr), 7000); const j = await r.json();
-      (j.items || []).forEach(it => { const d = String((it.volumeInfo || {}).description || '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').trim(); if (isPt(d) && d.length > best.length) best = d; });
-      if (best) break;
-    }
-    ok = true;
-    if (best.length > (b.description || '').length + 40) { b.synopsis = best.slice(0, 4000); b.synSrc = 'Google Books'; }
+  const b = book(id) || remote[id]; if (!b || b.synFetched === 2 || (b.description || '').length > 600) return;
+  const cur = (b.description || '').length, good = d => d && d.length >= 80 && d.length > cur + 40, t = b.title.split(':')[0].trim(), au = (b.author || '').split(',')[0].trim();
+  let answered = 0, enBest = '', got = '', src = '';
+  const take = (d, from) => { d = cleanSyn(d); if (!got && good(d) && (isPt(d) || enText(d))) { got = d.slice(0, 4000); src = from; } }; // só português ou inglês
+  if (Date.now() - gbSynOff > 600e3) try {
+    const r = await withTimeout(fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&printType=books&q=' + encodeURIComponent('intitle:' + t + (au ? '+inauthor:' + au : ''))), 7000), j = await r.json();
+    if (j.error) { gbSynOff = Date.now(); throw 0; } answered++;
+    let best = ''; (j.items || []).forEach(it => { const d = cleanSyn((it.volumeInfo || {}).description); if (isPt(d) && d.length > best.length) best = d; else if (enText(d) && d.length > enBest.length) enBest = d; });
+    take(best, 'Google Books');
   } catch (e) {}
-  if (!b.synopsis) try {
-    const t = b.title.split(':')[0], j = await getJSON('https://itunes.apple.com/search?media=ebook&entity=ebook&country=pt&limit=10&term=' + encodeURIComponent(t + (b.author ? ' ' + b.author.split(',')[0] : '')), 7000);
-    const x = (j.results || []).find(x => titleOk(x.trackName, t) && String(x.description || '').length > (b.description || '').length + 40);
-    if (x) { b.synopsis = unent(String(x.description)).replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000); b.synSrc = 'Apple Books'; }
-    ok = true;
-  } catch (e) { /* sem rede: fica a descrição curta e tenta de novo noutra altura */ }
-  b.synFetched = ok; if (book(id) && ok) saveDevice();
+  const apple = async (country) => { try {
+    const j = await getJSON('https://itunes.apple.com/search?media=ebook&entity=ebook&country=' + country + '&limit=10&term=' + encodeURIComponent(t + (au ? ' ' + au : '')), 8000); answered++;
+    (j.results || []).filter(x => titleOk(x.trackName, t)).map(x => cleanSyn(x.description)).sort((p, q) => isPt(q) - isPt(p)).forEach(d => take(d, 'Apple Books'));
+  } catch (e) {} };
+  if (!got) await apple('pt');
+  if (!got) try {
+    let key = String(b.id || '').startsWith('ol:') ? b.id.slice(3) : '';
+    if (!key) { const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(t + (au ? ' ' + au : '')) + '&limit=3&fields=key,title', 9000); const d = (j.docs || []).find(d => titleOk(d.title, t)); key = d ? String(d.key).replace('/works/', '') : ''; }
+    if (key) { const w = await withTimeout(fetch('https://openlibrary.org/works/' + key + '.json').then(r => r.json()), 9000), d = typeof w.description === 'string' ? w.description : (w.description || {}).value; take(String(d || '').split(/\n-{3,}|\n\*{3,}|\(\[source\]/)[0], 'Open Library'); }
+    answered++;
+  } catch (e) {}
+  if (!got) await apple('us');
+  if (!got) take(enBest, 'Google Books');
+  if (got) { b.synopsis = got; b.synSrc = src; }
+  b.synFetched = got || answered >= 2 ? 2 : false; if (book(id) && b.synFetched) saveDevice();
   if (openBookId === id) { const el = $('#syn'); if (el) el.innerHTML = synopsis(b, true); }
 }
 /* ===== Links de afiliado =====
@@ -2210,7 +2222,13 @@ function forgetUser(uid){ const acts = new Set((D.activities || []).filter(a => 
 function deleteSheet(){ openSheet('<h2>Apagar a minha conta</h2><p class="dim">Isto apaga para sempre a sua conta e tudo o que está nela: perfil, foto, estante, críticas, páginas lidas, conquistas, gostos, comentários e quem segue. Não dá para desfazer.</p>' +
   '<form id="delform"><label class="f" for="delc">Para confirmar, escreva APAGAR</label><input class="in" id="delc" autocomplete="off" autocapitalize="characters" spellcheck="false" required>' +
   '<button class="btn danger" style="width:100%;margin-top:16px">' + ic('trash') + 'Apagar a conta para sempre</button><button type="button" class="btn ghost" style="width:100%;margin-top:8px" data-act="close">Cancelar</button></form>'); }
-function afterLoginLinks(){ if (ui.pendingHandle) { const h = ui.pendingHandle; ui.pendingHandle = null; setTimeout(() => openHandle(h), 400); } }
+/* Ficheiro CSV partilhado com a app (botão Partilhar de outra app → Leitura Diária). */
+window.__ldImport = txt => { if (!txt) return; if (!ME) { ui.pendingImport = txt; toast('Entre na sua conta para importar os livros.'); return; }
+  if (!/[,;\t]/.test(txt.split('\n')[0] || '')) { toast('Este ficheiro não parece uma lista de livros (CSV).'); return; }
+  toast('A importar os livros…'); runImport(txt); };
+function afterLoginLinks(){ if (!ui.pendingImport) { try { const p = A && A.pendingImport ? A.pendingImport() : ''; if (p) ui.pendingImport = p; } catch (e) {} }
+  if (ui.pendingImport && ME) { const t = ui.pendingImport; ui.pendingImport = null; setTimeout(() => window.__ldImport(t), 600); }
+  if (ui.pendingHandle) { const h = ui.pendingHandle; ui.pendingHandle = null; setTimeout(() => openHandle(h), 400); } }
 function shareOut(text, done){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast(done || 'Texto copiado. Cole onde quiser.'); } }
 function shareBook(b){ const e = ME && entry(ME.id, b.id), r = ME && review(ME.id, b.id), st = e && e.status, tot = b.pages || 0, pg = e && e.progress || 0;
   const k = encodeURIComponent((String(b.title || '').split(':')[0] + ' ' + String(b.author || '').split(',')[0]).trim());
@@ -2961,7 +2979,7 @@ window.__ldCallback = () => {}; window.__ldRefresh = () => render(); window.__ld
   if (backend === Local) await Local.init();
   if (DEMO_MODE && !ME) { try { await Local.signIn(DEMO.email, DEMO.pass); route = 'inicio'; setTimeout(() => toast('Conta de demonstração: nada do que fizer aqui fica guardado.'), 800); } catch (e) {} }
   if (ME) { importLegacy(); syncBadgesSilently(); }
-  go(); setTimeout(checkReminder, 1500);
+  go(); setTimeout(checkReminder, 1500); setTimeout(afterLoginLinks, 1200); // ficheiro partilhado com a app fechada
   if (backend.name === 'supabase') { try { const p = A && A.pendingAuth ? A.pendingAuth() : ''; if (p) window.__ldAuth(p); } catch (e) {}
     if (!A && ME && /[?&]code=/.test(location.search)) { history.replaceState(null, '', location.pathname + location.hash); askBirthIfMissing(); } }
 })();
