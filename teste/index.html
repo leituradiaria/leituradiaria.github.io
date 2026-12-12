@@ -1575,7 +1575,7 @@ function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el =
 function warmVisible(){ const go = () => { const h = D.hot4 || {}; [].concat(h.hot || [], h.fresh || [], (D.books || []).slice(0, 200)).forEach(b => { if (!b) return; const u = b.cover_url || CC[ccKey(b)]; if (u) warm(u); }); };
   if (window.requestIdleCallback) requestIdleCallback(go, {timeout:1500}); else setTimeout(go, 300); }
 let ccT = 0; function ccSave(){ clearTimeout(ccT); ccT = setTimeout(() => { try { const k = Object.keys(CC); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete CC[x]); localStorage.setItem(CC_KEY, JSON.stringify(CC)); } catch (e) {} }, 800); }
-function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (!b.btTried || b.ncv !== 2 || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); srvQ.push(b); clearTimeout(srvT); srvT = setTimeout(srvFlush, 250); }
+function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (b.ncv !== 3 || Date.now() - (b.noCoverAt || 0) > 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); srvQ.push(b); clearTimeout(srvT); srvT = setTimeout(srvFlush, 250); }
 /* Servidor de capas (função "capas" no Supabase): procura em 7 fontes ao mesmo tempo e guarda o resultado para todos.
    A app pede-lhe as capas em lotes; o que o servidor não encontrar, a app ainda tenta sozinha. */
 const CAPAS_FN = 'https://cyoykjtcjsokubqpqyow.supabase.co/functions/v1/capas'; const srvQ = []; let srvT = 0, srvRun = 0;
@@ -1613,7 +1613,7 @@ async function findCover(b){
     const x = (j.items || []).find(x => x.cover && ((b.isbn && x.isbn === b.isbn) || titleOk(x.title, t))); if (x) url = x.cover; } catch (e) {}
   b.btTried = 1;
   if (!url && (!answered || !apAns)) { coverWait.delete(b.id); if (!b.covRetry || b.covRetry < 3) { b.covRetry = (b.covRetry || 0) + 1; setTimeout(() => needCover(b), 70e3); } return; } // sem rede ou Apple ocupada: volta a tentar mais tarde
-  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; CC[ccKey(b)] = url; ccSave(); shareCover(b, url); warm(url); } else { b.noCover = true; b.ncv = 2; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
+  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; CC[ccKey(b)] = url; ccSave(); shareCover(b, url); warm(url); } else { b.noCover = true; b.ncv = 3; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
   if (book(b.id)) saveDevice();
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); });
 }
@@ -1622,7 +1622,7 @@ function cover(b, style){ if (b.autoCover && !b.cv) { b.cover_url = ''; b.autoCo
   return '<div class="cover" data-cb="' + esc(b.id) + '" style="' + (style || '') + '">' + (isAdult(b) ? '<span class="b18" aria-label="Para maiores de 18">18+</span>' : '') + (src ? gen(b) + '<img alt="" width="220" height="330" decoding="async" referrerpolicy="no-referrer"' + (coverOk.has(src) ? ' class="ok"' : '') + ' src="' + esc(src) + '" data-b="' + esc(b.id) + '">' : gen(b)) + '</div>'; }
 document.addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.b) return; const b = book(i.dataset.b) || remote[i.dataset.b]; if (!b) return;
   const n = +(i.dataset.retry || 0); if (n < 3 && /mzstatic|openlibrary/.test(i.src)) { i.dataset.retry = n + 1; const u = i.src; setTimeout(() => { i.src = u + (u.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 700 * (n + 1) + Math.random() * 600); return; } // servidor ocupado: tenta outra vez
-  if (b.autoCover) { b.cover_url = ''; b.autoCover = false; b.noCover = true; if (book(b.id)) saveDevice(); } // capa automática estragada: não insistir
+  if (b.autoCover) { const k = ccKey(b); if (CC[k] === b.cover_url) { delete CC[k]; ccSave(); } b.cover_url = ''; b.autoCover = false; b.noCover = true; b.ncv = 3; b.noCoverAt = Date.now() - 864e5 + 6e5; if (book(b.id)) saveDevice(); } // capa estragada: procura outra daqui a 10 min
   i.parentNode.innerHTML = gen(b); }, true);
 document.addEventListener('load', e => { const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.b) return; if (i.naturalWidth <= 2) i.dispatchEvent(new Event('error')); else { i.classList.add('ok'); coverOk.add(i.getAttribute('src')); } }, true);
 function bk(b, sub){ const g = [genreOf(b), lgTag(b)].filter(Boolean).join(' · '); return '<button class="bk" data-act="book" data-id="' + esc(b.id) + '">' + cover(b) + (g ? '<div class="gn">' + esc(g) + '</div>' : '') + '<div class="t">' + esc(b.title) + '</div>' + (sub != null ? sub : '<div class="a">' + esc(b.author) + '</div>') + '</button>'; }
