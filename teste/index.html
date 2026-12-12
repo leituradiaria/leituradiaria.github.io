@@ -2220,7 +2220,13 @@ function forgetUser(uid){ const acts = new Set((D.activities || []).filter(a => 
 function deleteSheet(){ openSheet('<h2>Apagar a minha conta</h2><p class="dim">Isto apaga para sempre a sua conta e tudo o que está nela: perfil, foto, estante, críticas, páginas lidas, conquistas, gostos, comentários e quem segue. Não dá para desfazer.</p>' +
   '<form id="delform"><label class="f" for="delc">Para confirmar, escreva APAGAR</label><input class="in" id="delc" autocomplete="off" autocapitalize="characters" spellcheck="false" required>' +
   '<button class="btn danger" style="width:100%;margin-top:16px">' + ic('trash') + 'Apagar a conta para sempre</button><button type="button" class="btn ghost" style="width:100%;margin-top:8px" data-act="close">Cancelar</button></form>'); }
-function afterLoginLinks(){ if (ui.pendingHandle) { const h = ui.pendingHandle; ui.pendingHandle = null; setTimeout(() => openHandle(h), 400); } }
+/* Ficheiro CSV partilhado com a app (botão Partilhar de outra app → Leitura Diária). */
+window.__ldImport = txt => { if (!txt) return; if (!ME) { ui.pendingImport = txt; toast('Entre na sua conta para importar os livros.'); return; }
+  if (!/[,;\t]/.test(txt.split('\n')[0] || '')) { toast('Este ficheiro não parece uma lista de livros (CSV).'); return; }
+  toast('A importar os livros…'); runImport(txt); };
+function afterLoginLinks(){ if (!ui.pendingImport) { try { const p = A && A.pendingImport ? A.pendingImport() : ''; if (p) ui.pendingImport = p; } catch (e) {} }
+  if (ui.pendingImport && ME) { const t = ui.pendingImport; ui.pendingImport = null; setTimeout(() => window.__ldImport(t), 600); }
+  if (ui.pendingHandle) { const h = ui.pendingHandle; ui.pendingHandle = null; setTimeout(() => openHandle(h), 400); } }
 function shareOut(text, done){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast(done || 'Texto copiado. Cole onde quiser.'); } }
 function shareBook(b){ const e = ME && entry(ME.id, b.id), r = ME && review(ME.id, b.id), st = e && e.status, tot = b.pages || 0, pg = e && e.progress || 0;
   const k = encodeURIComponent((String(b.title || '').split(':')[0] + ' ' + String(b.author || '').split(',')[0]).trim());
@@ -2971,7 +2977,7 @@ window.__ldCallback = () => {}; window.__ldRefresh = () => render(); window.__ld
   if (backend === Local) await Local.init();
   if (DEMO_MODE && !ME) { try { await Local.signIn(DEMO.email, DEMO.pass); route = 'inicio'; setTimeout(() => toast('Conta de demonstração: nada do que fizer aqui fica guardado.'), 800); } catch (e) {} }
   if (ME) { importLegacy(); syncBadgesSilently(); }
-  go(); setTimeout(checkReminder, 1500);
+  go(); setTimeout(checkReminder, 1500); setTimeout(afterLoginLinks, 1200); // ficheiro partilhado com a app fechada
   if (backend.name === 'supabase') { try { const p = A && A.pendingAuth ? A.pendingAuth() : ''; if (p) window.__ldAuth(p); } catch (e) {}
     if (!A && ME && /[?&]code=/.test(location.search)) { history.replaceState(null, '', location.pathname + location.hash); askBirthIfMissing(); } }
 })();
