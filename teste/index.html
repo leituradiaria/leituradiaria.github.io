@@ -1281,33 +1281,35 @@ function importRows(txt){
   const H = R[0].map(h => normT(h)), col = (...names) => { for (const n of names) { const i = H.findIndex(h => h === n); if (i >= 0) return i; } for (const n of names) { const i = H.findIndex(h => h.includes(n)); if (i >= 0) return i; } return -1; };
   const cT = col('title', 'titulo', 'nome do livro', 'livro'), cA = col('author', 'authors', 'autor', 'autores', 'author l f'), cI13 = col('isbn13', 'isbn uid', 'isbn'), cI = col('isbn'),
     cR = col('my rating', 'star rating', 'rating', 'nota', 'avaliacao', 'classificacao'), cS = col('exclusive shelf', 'read status', 'shelf', 'status', 'estado', 'estante'),
-    cD = col('date read', 'last date read', 'data de leitura', 'lido em'), cP = col('number of pages', 'pages', 'paginas', 'n paginas'), cY = col('year published', 'original publication year', 'ano'), cV = col('my review', 'review', 'critica', 'opiniao');
+    cD = col('date read', 'last date read', 'end', 'end date', 'date finished', 'finished', 'data de fim', 'fim', 'data de leitura', 'lido em'), cSt = col('start', 'start date', 'date started', 'inicio', 'data de inicio'), cImg = col('image url', 'cover', 'cover url', 'capa'), cDs = col('description', 'descricao', 'sinopse'), cTg = col('tags', 'genres', 'generos', 'categorias'), cP = col('number of pages', 'pages', 'paginas', 'n paginas'), cY = col('year published', 'original publication year', 'ano'), cV = col('my review', 'review', 'comment', 'comments', 'notes', 'critica', 'opiniao', 'comentario');
   if (cT < 0) return {err:'O ficheiro precisa de uma coluna com o título do livro (Title ou Título).'};
-  const ST = s => { s = normT(s); return /currently|reading|a ler|lendo|lendo agora/.test(s) ? 'lendo' : /to read|to-read|quero|want|wish|para ler|ler depois/.test(s) ? 'quero' : /^read$|^lido|^lidos|finished|terminad|^read /.test(s) || s === 'read' ? 'lido' : ''; };
+  const ST = s => { s = normT(s); return /currently|reading|a ler|lendo|lendo agora/.test(s) ? 'lendo' : /to read|to-read|quero|want|wish|para ler|ler depois/.test(s) ? 'quero' : /^read$|^lido|^lidos|finished|terminad|^read /.test(s) || s === 'read' ? 'lido' : /gave up|abandon|dnf|did not finish|desisti|nao terminad/.test(s) ? 'desisti' : ''; };
   const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
-  const out = [];
+  const out = []; let gaveUp = 0;
+  const day = v => { let d = v.replace(/\//g, '-'); if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(d)) { const [a, b, y] = d.split('-'); d = y + '-' + b.padStart(2, '0') + '-' + a.padStart(2, '0'); } return /^\d{4}-\d{1,2}-\d{1,2}/.test(d) ? d.replace(/^(\d{4})-(\d{1,2})-(\d{1,2}).*/, (m, y, mo, dd) => y + '-' + mo.padStart(2, '0') + '-' + dd.padStart(2, '0')) : ''; };
   for (const r of R.slice(1, 3001)) { const title = g(r, cT).replace(/\s+/g, ' ').replace(/\s*\([^)]*#\d+(\.\d+)?\)\s*$/, ''); if (!title) continue;
     const isbn = (g(r, cI13) || g(r, cI)).replace(/[^0-9Xx]/g, ''); let st = cS >= 0 ? ST(g(r, cS)) : ''; const rating = Math.round(parseFloat(g(r, cR).replace(',', '.')) || 0);
-    let d = g(r, cD).replace(/\//g, '-'); if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(d)) { const [a, b, y] = d.split('-'); d = y + '-' + b.padStart(2, '0') + '-' + a.padStart(2, '0'); } d = /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : '';
+    const d = day(g(r, cD)), ds = day(g(r, cSt));
+    if (st === 'desisti') { gaveUp++; continue; } // livros que a pessoa abandonou não entram na estante
     if (!st) st = d || rating ? 'lido' : 'quero';
-    out.push({title, author:g(r, cA).replace(/\s+/g, ' '), isbn:/^(97[89])?\d{9}[\dX]$/i.test(isbn) ? isbn : '', status:st, rating:Math.min(5, Math.max(0, rating)), date:d, pages:parseInt(g(r, cP)) || 0, year:parseInt(g(r, cY)) || null, review:g(r, cV).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').slice(0, 2000)}); }
-  return {rows:out}; }
+    out.push({title, author:g(r, cA).replace(/\s+/g, ' '), isbn:/^(97[89])?\d{9}[\dX]$/i.test(isbn) ? isbn : '', status:st, rating:Math.min(5, Math.max(0, rating)), date:d, pages:parseInt(g(r, cP)) || 0, year:parseInt(g(r, cY)) || null, start:ds, cover:/^https:\/\//.test(g(r, cImg)) ? g(r, cImg) : '', description:g(r, cDs).length > 40 ? g(r, cDs).slice(0, 4000) : '', review:g(r, cV).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').slice(0, 2000)}); }
+  return {rows:out, gaveUp}; }
 async function runImport(txt){
   const res = importRows(txt); if (res.err) { toast(res.err); return; } const L = res.rows; if (!L.length) { toast('Não encontrámos livros neste ficheiro.'); return; }
   const now = iso(NOW()), books = [], shelves = [], reviews = []; let added = 0, skipped = 0;
   const key = (t, a) => normT(String(t).split(/[:(]/)[0]) + '|' + normT(String(a || '').split(',')[0]).split(' ').pop();
   const idx = new Map(D.books.map(b => [key(b.title, b.author), b]));
-  for (const o of L) { let b = (o.isbn && D.books.find(x => String(x.isbn || '').replace(/[^0-9X]/gi, '') === o.isbn)) || idx.get(key(o.title, o.author));
-    if (!b) { b = {id:'imp:' + (o.isbn || uuid()), title:o.title, author:o.author, year:o.year, pages:o.pages, genres:[], description:'', cover_key:'', cover_url:'', isbn:o.isbn, source:'Importado'}; D.books.push(b); books.push(b); idx.set(key(o.title, o.author), b); }
+  for (const o of L) { let b = (o.isbn && D.books.find(x => String(x.isbn || '').replace(/[^0-9X]/gi, '') === o.isbn && key(x.title, '') === key(o.title, ''))) || idx.get(key(o.title, o.author));
+    if (!b) { const bid = 'imp:' + (o.isbn && !D.books.some(x => x.id === 'imp:' + o.isbn) ? o.isbn : uuid()); b = {id:bid, title:o.title, author:o.author, year:o.year, pages:o.pages, genres:[], description:o.description || '', cover_key:'', cover_url:o.cover || '', isbn:o.isbn, source:'Importado'}; D.books.push(b); books.push(b); idx.set(key(o.title, o.author), b); }
     const cur = entry(ME.id, b.id); if (cur && cur.status === 'lido') { skipped++; continue; }
     const fin = o.status === 'lido' ? (o.date ? o.date + 'T20:00:00.000Z' : now) : null;
-    const sh = {user_id:ME.id, book_id:b.id, status:o.status, progress:o.status === 'lido' ? (b.pages || 0) : (cur ? cur.progress || 0 : 0), started_at:o.status === 'quero' ? null : (cur && cur.started_at) || fin || now, finished_at:fin, added_at:(cur && cur.added_at) || now, updated_at:now};
+    const sh = {user_id:ME.id, book_id:b.id, status:o.status, progress:o.status === 'lido' ? (b.pages || 0) : (cur ? cur.progress || 0 : 0), started_at:o.status === 'quero' ? null : (cur && cur.started_at) || (o.start ? o.start + 'T09:00:00.000Z' : '') || fin || now, finished_at:fin, added_at:(cur && cur.added_at) || now, updated_at:now};
     const i = D.shelves.findIndex(x => x.user_id === ME.id && x.book_id === b.id); if (i >= 0) D.shelves[i] = Object.assign({}, D.shelves[i], sh); else D.shelves.push(sh); shelves.push(sh);
     if (o.rating && !myReview(b.id)) { const rv = {user_id:ME.id, book_id:b.id, rating:o.rating, body:o.review || '', created_at:fin || now, updated_at:now}; D.reviews.push(rv); reviews.push(rv); }
     added++; }
   if (backend.bulk) { await backend.bulk('books', books); await backend.bulk('shelves', shelves); await backend.bulk('reviews', reviews); } else saveDevice();
   closeSheet(); syncBadgesSilently(); render();
-  toast('Importámos ' + plural(added, 'livro', 'livros') + (skipped ? ' (' + (skipped === 1 ? '1 já estava como lido' : skipped + ' já estavam como lidos') + ')' : '') + '. As capas vão aparecendo.'); }
+  toast('Importámos ' + plural(added, 'livro', 'livros') + (skipped ? ' (' + (skipped === 1 ? '1 já estava como lido' : skipped + ' já estavam como lidos') + ')' : '') + (res.gaveUp ? '. ' + (res.gaveUp === 1 ? '1 livro abandonado ficou de fora' : res.gaveUp + ' livros abandonados ficaram de fora') : '') + '. As capas vão aparecendo.'); }
 function importSheet(){
   openSheet('<h2>Importar livros</h2><p class="dim">Traga a sua estante do Goodreads, do StoryGraph ou de outra app. Os livros, o estado (lido, a ler, quero ler), as notas e as datas de leitura entram na sua estante.</p>' +
     '<div class="card pad" style="margin-top:14px"><b>Goodreads</b><div class="sm dim" style="margin-top:4px">No site goodreads.com: My Books → Import and export → Export Library. Quando ficar pronto, descarregue o ficheiro CSV.</div></div>' +
