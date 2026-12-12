@@ -572,6 +572,7 @@ button.idc[aria-pressed="false"]{opacity:.55;filter:saturate(.4)}button.idc[aria
 .chal{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.chal:first-child{border-top:0}
 .chal .medal{width:38px;height:38px;flex:none}.chal b{display:block}.chal small{display:block;color:var(--dim);font-size:12.5px;line-height:1.3}
 .chal .bdp{margin-top:6px}.chal.ok b{color:var(--accent)}
+.lnk{background:none;border:0;padding:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1894,11 +1895,35 @@ function bookSheet(id){
   fetchSynopsis(id);
 }
 function shortAuthors(a){ const L = String(a || '').split(/\s*(?:,|&| e )\s*/).filter(Boolean); return L.length > 3 ? L.slice(0, 3).join(', ') + ' e mais ' + (L.length - 3) : String(a || ''); }
+/* ---------- Traduzir sinopses (inglês → português de Portugal). Grátis: 5 por mês; Plus: sem limite. ---------- */
+const TR_KEY = 'ld-tr', TRC = (() => { try { return JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } })();
+function enText(t){ t = ' ' + String(t || '').toLowerCase() + ' '; const en = (t.match(/ (the|and|of|to|is|with|her|his|that|for|when|she|he|they|their|from|who|this|an) /g) || []).length, pt = (t.match(/ (o|a|os|as|de|do|da|que|e|em|um|uma|para|com|não|se|ao|na|no) /g) || []).length; return en >= 4 && en > pt * 1.5; }
+function trSave(k, v){ TRC[k] = v; try { const ks = Object.keys(TRC); if (ks.length > 120) delete TRC[ks[0]]; localStorage.setItem(TR_KEY, JSON.stringify(TRC)); } catch (e) {} }
+async function mmTranslate(text){ const parts = [], sent = String(text).replace(/\s+\n/g, '\n').split(/(?<=[.!?…])\s+|\n+/); let cur = '';
+  sent.forEach(x => { if ((cur + ' ' + x).length > 450 && cur) { parts.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; }); if (cur) parts.push(cur);
+  const dec = h => { const d = document.createElement('textarea'); d.innerHTML = h; return d.value; }, out = [];
+  for (const q of parts.slice(0, 16)) { const r = await withTimeout(fetch('https://api.mymemory.translated.net/get?langpair=en|pt-PT&q=' + encodeURIComponent(q)), 12000), j = await r.json(), tt = (j.responseData || {}).translatedText || '';
+    if (+j.responseStatus !== 200 || !tt || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(tt)) throw new Error('quota'); out.push(dec(tt)); }
+  return out.join(' '); }
+async function translateSyn(b, btn){ const k = ccKey(b), t = b.synopsis || b.description || ''; if (!t) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'A traduzir…'; }
+  try {
+    if (coverSb && ME) { const {data, error} = await coverSb.rpc('use_translation'); if (error) throw error;
+      if (data && data.status === 'limite') { plusSheet('Já usou as 5 traduções grátis deste mês. Com o Plus traduz todas as sinopses que quiser.'); return; }
+      if (data && data.status === 'ok' && !data.plus && data.left >= 0) setTimeout(() => toast(data.left ? 'Restam ' + plural(data.left, 'tradução grátis', 'traduções grátis') + ' este mês.' : 'Esta foi a última tradução grátis deste mês.'), 400); }
+    else if (!isPlus(ME && ME.id)) { const ym = dstr().slice(0, 7), u = JSON.parse(localStorage.getItem('ld-tru') || '{}'); if (u.ym !== ym) { u.ym = ym; u.n = 0; } if (u.n >= 5) { plusSheet('Já usou as 5 traduções grátis deste mês. Com o Plus traduz todas as sinopses que quiser.'); return; } u.n++; localStorage.setItem('ld-tru', JSON.stringify(u)); }
+    if (!TRC[k] && coverSb) { const r = await coverSb.from('syn_tr').select('body').eq('k', k).maybeSingle(); if (r && r.data && r.data.body) trSave(k, r.data.body); }
+    if (!TRC[k]) { const v = await mmTranslate(t); trSave(k, v); if (coverSb && ME) coverSb.from('syn_tr').insert({k, body:v.slice(0, 8000)}).then(() => {}, () => {}); }
+    b.trOn = true; const el = $('#syn'); if (el) el.innerHTML = synopsis(b);
+  } catch (e) { toast(/quota/.test(e.message) ? 'O tradutor está ocupado. Tente mais tarde.' : 'Não foi possível traduzir agora.'); if (btn) { btn.disabled = false; btn.textContent = 'Traduzir'; } }
+}
 function synopsis(b, done){
   const t = b.synopsis || b.description || '';
   if (!t) return b.synFetched || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
-  const long = t.length > 320, paras = t.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
-  return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + (b.synopsis && b.synSrc ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
+  const tr = b.trOn && TRC[ccKey(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
+  const trBtn = tr ? '<div class="sm dim" style="margin-top:8px">Tradução automática · <button class="lnk" data-act="untranslate">Ver original</button></div>'
+    : enText(t) && lang() !== 'en' ? '<button class="btn ghost sm" style="margin-top:10px" data-act="translate">' + ic('globe') + 'Traduzir</button>' : '';
+  return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + trBtn + (b.synopsis && b.synSrc && !tr ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
 }
 const isPt = t => (String(t).toLowerCase().match(/\b(não|uma|que|com|para|é|seu|sua|mais|como|dos|das)\b/g) || []).length >= 6;
 async function fetchSynopsis(id){
@@ -2318,13 +2343,13 @@ function plusUntil(){ const p = plusRow(ME.id) || {}; return p.plan === 'lifetim
 function needPlus(why){ if (isPlus(ME.id)) return false; plusSheet(why); return true; }
 const PLANS = [['yearly','Anual','7,99 €','por ano · 0,67 €/mês','Poupe 33%'],['monthly','Mensal','0,99 €','por mês',''],['lifetime','Para sempre','14,99 €','pagamento único','']];
 const PLUS_FEATS_OLD = [['spark','Retrospetiva do ano animada','A sua história de leitura, pronta para partilhar'],['people','Clubes de leitura','Crie clubes privados; os amigos entram grátis'],['quote','Citações e notas','Guarde frases e partilhe-as em cartões bonitos'],['chart','Estatísticas avançadas','Ritmo, previsões e comparação entre anos'],['crown','Selo, moldura e cores','Destaque dourado no perfil e cores para a app'],['target','Meta de páginas por dia','Um objetivo diário para criar o hábito']];
-const PLUS_FEATS = [['rose','Identidade literária','Responda a um questionário e mostre no perfil que tipo de leitor é'],['spark','Retrospetiva do ano completa','A sua história de leitura em ecrãs animados e uma imagem para partilhar'],['chart','Mapa de leitura e estatísticas','Todos os dias em que leu, ritmo, previsão de fim e comparação entre anos'],['people','Criar clubes de leitura','Clubes privados com conversa; os amigos entram grátis com o código'],['quote','Citações e cartões','Guarde frases dos livros e partilhe-as em imagens bonitas'],['target','Meta de páginas por dia','Uma barra no Início mostra quanto já leu hoje e quanto falta'],['crown','Cores, fundos e selo dourado','5 cores e 6 fundos para a app, selo Plus e moldura dourada no perfil'],['star','Desafios temáticos','10 desafios novos por ano: clássicos, tijolos com mais de 500 páginas, autores de língua portuguesa e mais'],['heart','Apoia a Leitura Diária','Ajuda a manter a app sem anúncios e a crescer com novidades']];
-const PLUS_CMP = [['Retrospetiva do ano','2 ecrãs','Completa'],['Identidade literária no perfil','—','✓'],['Mapa de leitura e estatísticas avançadas','—','✓'],['Clubes de leitura','Entrar','Criar'],['Citações e cartões para partilhar','—','✓'],['Meta de páginas por dia','—','✓'],['Cores, fundos da app e selo dourado','—','✓'],['Desafios temáticos do ano','—','✓']];
+const PLUS_FEATS = [['rose','Identidade literária','Responda a um questionário e mostre no perfil que tipo de leitor é'],['spark','Retrospetiva do ano completa','A sua história de leitura em ecrãs animados e uma imagem para partilhar'],['chart','Mapa de leitura e estatísticas','Todos os dias em que leu, ritmo, previsão de fim e comparação entre anos'],['people','Criar clubes de leitura','Clubes privados com conversa; os amigos entram grátis com o código'],['quote','Citações e cartões','Guarde frases dos livros e partilhe-as em imagens bonitas'],['target','Meta de páginas por dia','Uma barra no Início mostra quanto já leu hoje e quanto falta'],['globe','Traduzir sinopses sem limite','Sinopses em inglês traduzidas para português de Portugal; no grátis são 5 por mês'],['crown','Cores, fundos e selo dourado','5 cores e 6 fundos para a app, selo Plus e moldura dourada no perfil'],['star','Desafios temáticos','10 desafios novos por ano: clássicos, tijolos com mais de 500 páginas, autores de língua portuguesa e mais'],['heart','Apoia a Leitura Diária','Ajuda a manter a app sem anúncios e a crescer com novidades']];
+const PLUS_CMP = [['Retrospetiva do ano','2 ecrãs','Completa'],['Identidade literária no perfil','—','✓'],['Mapa de leitura e estatísticas avançadas','—','✓'],['Clubes de leitura','Entrar','Criar'],['Citações e cartões para partilhar','—','✓'],['Meta de páginas por dia','—','✓'],['Cores, fundos da app e selo dourado','—','✓'],['Desafios temáticos do ano','—','✓'],['Traduzir sinopses','5 por mês','Sem limite']];
 const PLUS_WHY = {identity:'Construa a sua identidade literária: responda a 10 perguntas e mostre no perfil o tipo de leitor que é.', stats:'Veja o seu ritmo de leitura, quando vai acabar cada livro e como está a comparar com o ano passado.', quotes:'Guarde as frases de que gosta e partilhe-as em cartões bonitos.', pday:'Defina quantas páginas quer ler por dia e acompanhe o hábito.', clubs:'Crie clubes de leitura privados. Os seus amigos entram grátis com o código.', retro:'Desbloqueie a sua retrospetiva completa e partilhe-a.'};
 let plusPlan = 'yearly', openClubId = null, retro = null;
 function plusSheet(why){
   const on = isPlus(ME.id), p = plusRow(ME.id) || {};
-  const TOP = ['Retrospetiva do ano completa','Mapa de leitura e estatísticas avançadas','Desafios temáticos todos os anos','Criar clubes de leitura com amigos','Identidade literária, cores e fundos'];
+  const TOP = ['Retrospetiva do ano completa','Mapa de leitura e estatísticas avançadas','Desafios temáticos todos os anos','Traduzir sinopses sem limite','Criar clubes de leitura com amigos','Identidade literária, cores e fundos'];
   const plans = (on && p.plan !== 'trial' && p.plan !== 'convite') ? '' : '<div class="plans" role="radiogroup" aria-label="Planos">' + PLANS.map(([k, n, pr, sb, tag]) => '<button type="button" role="radio" class="plan" data-act="plan" data-v="' + k + '" aria-checked="' + (plusPlan === k) + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + n + '</b><span class="pp">' + pr + '</span><small>' + sb + '</small></button>').join('') + '</div>';
   const cta = !trialUsed() ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plustrial">Experimentar 3 dias grátis</button><p class="note" style="text-align:center">Sem cartão e sem cobranças: ao fim de 3 dias o Plus desliga-se sozinho, a não ser que escolha um plano.</p>'
     : (plans ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plusbuy">' + (on ? 'Continuar com o Plus' : 'Assinar o Plus') + '</button><p class="note" style="text-align:center">Pagamento seguro pela Google Play. Cancele quando quiser, nas definições da Google Play.</p>' : '');
@@ -2767,6 +2792,8 @@ document.addEventListener('click', async e => {
     case 'remind': setReminder(!prefs().remind, +($('#rhour') || {}).value || prefs().hour); break;
     case 'report': { D.hidden = (D.hidden || []).concat(id); saveDevice(); toast('Crítica denunciada e ocultada.'); if (openBookId) bookSheet(openBookId); break; }
     case 'quickadd': { const b = remote[id] && !book(id) ? ensureBook(remote[id]) : book(id); if (b) setShelf(b.id, 'quero'); break; }
+    case 'translate': { const b = book(openBookId) || remote[openBookId]; if (b) await translateSyn(b, el); break; }
+    case 'untranslate': { const b = book(openBookId) || remote[openBookId]; if (b) { b.trOn = false; const x = $('#syn'); if (x) x.innerHTML = synopsis(b); } break; }
     case 'synmore': { const sn = el.closest('.syn'); const open = sn.classList.toggle('open'); el.textContent = open ? 'Ler menos' : 'Ler mais'; break; }
     case 'cats': catSheet(); break;
     case 'lang': { if (lang() === v) break; prefs().lang = v; saveDevice(); document.documentElement.lang = v; render(); toast(v === 'en' ? 'Language changed.' : 'Idioma alterado.'); break; }
