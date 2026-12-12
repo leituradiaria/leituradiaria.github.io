@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="91">
+<meta name="ld-web" content="92">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -591,6 +591,7 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
 const dstr = d => { d = d ? new Date(d) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const iso = t => new Date(t).toISOString();
 const YEAR = new Date().getFullYear();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && new Date().getFullYear() !== YEAR) location.reload(); });
 const MONTHS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const MONTHS_L = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
@@ -1780,7 +1781,10 @@ function aff(store, url){ const c = AFF[store]; if (!c) return url;
   if (store === 'apple') return url + (url.includes('?') ? '&' : '?') + 'at=' + encodeURIComponent(c);
   return url; }
 function stores(b){
-  const q = encodeURIComponent(b.title + ' ' + (b.author || '')), k = encodeURIComponent((String(b.title || '').split(':')[0] + ' ' + String(b.author || '').split(',')[0]).trim());
+  // As lojas (Bertrand sobretudo) recusam espaços como %20: usar "+". Título sem subtítulo nem parênteses, mais o 1.º autor.
+  const enc = t => encodeURIComponent(String(t).replace(/\s+/g, ' ').trim()).replace(/%20/g, '+');
+  const tt = String(b.title || '').split(/\s[:–—-]\s|:/)[0].replace(/\([^)]*\)|\[[^\]]*\]/g, ''), au = String(b.author || '').split(/[,;&]| e /)[0].trim().split(' ').pop(); // só o apelido: com o nome completo as lojas quase não encontram
+  const q = enc(tt + ' ' + au), k = q;
   const apId = String(b.id || '').startsWith('ap:') ? b.id.slice(3) : '';
   const buy = [['Bertrand','B','#00539b',aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + k),'Livrarias em Portugal'],['Wook','W','#e30613',aff('wook', 'https://www.wook.pt/pesquisa?keyword=' + k),'Livraria online'],['FNAC','F','#e1a400',aff('fnac', 'https://www.fnac.pt/SearchResult/ResultList.aspx?Search=' + k),'Livros e e-books'],['Amazon','a','#232f3e',aff('amazon', 'https://www.amazon.es/s?k=' + k + '&i=stripbooks'),'Papel e Kindle']].concat(apId ? [['Apple Books','A','#fb5c74',aff('apple', 'https://books.apple.com/pt/book/id' + apId),'E-book no iPhone, iPad e Mac']] : []).concat([['Kobo','K','#bf0000',aff('kobo', 'https://www.kobo.com/pt/pt/search?query=' + q),'E-books e audiolivros'],['Google Play Livros','G','#01875f','https://play.google.com/store/search?c=books&q=' + q,'E-books no telemóvel']]);
   const row = l => '<div class="stores">' + l.map(([n, m, c, u, d]) => '<a class="store" href="' + esc(u) + '" target="_blank" rel="noopener sponsored" data-act="url"><span class="sto" style="background:' + c + '">' + m + '</span><span><b>' + n + '</b><small>' + d + '</small></span>' + ic('ext') + '</a>').join('') + '</div>';
@@ -2012,7 +2016,7 @@ function shareBook(b){ const e = ME && entry(ME.id, b.id), r = ME && review(ME.i
   const head = (st === 'lendo' ? '📖 Estou a ler' : st === 'lido' ? '✅ Li' : st === 'quero' ? '🔖 Quero ler' : '📚 Recomendo') + ' «' + b.title + '»' + (b.author ? ', de ' + b.author : '') + '.';
   const prog = st === 'lendo' && pg ? ' Vou na página ' + pg + (tot ? ' de ' + tot : '') + '.' : '';
   const rate = r && r.rating ? '\nA minha nota: ' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) : '';
-  shareOut(head + prog + rate + '\n\nVer o livro: ' + aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + k) + (ME ? '\n\nSegue-me na Leitura Diária: ' + profileLink(ME) : '')); }
+  shareOut(head + prog + rate + '\n\nVer o livro: ' + aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + String(k).replace(/%20/g, '+')) + (ME ? '\n\nSegue-me na Leitura Diária: ' + profileLink(ME) : '')); }
 function shareProfile(){ const n = D.shelves.filter(x => x.user_id === ME.id && x.status === 'lido').length, now = D.shelves.filter(x => x.user_id === ME.id && x.status === 'lendo').map(x => book(x.book_id)).filter(Boolean)[0];
   shareOut('Segue-me na Leitura Diária! 📚\n\n' + ME.name + ' · @' + ME.handle + (n ? '\nJá li ' + n + (n === 1 ? ' livro' : ' livros') + ' na app.' : '') + (now ? '\nAgora estou a ler «' + now.title + '».' : '') +
     '\n\nVeja o meu perfil: ' + profileLink(ME) + '\n\nSe ainda não tem a app, instale-a por esse link e use o meu código ' + inviteCode(ME) + ' ao criar conta: ficamos logo ligados.'); }
