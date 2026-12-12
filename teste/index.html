@@ -985,7 +985,7 @@ function Supa(url, key){
         this.snap = {id:lid, profile:(D.profiles || []).find(p => p.id === lid) || null, shelves:mine('shelves'), reviews:mine('reviews'), reading_logs:mine('reading_logs'), user_badges:mine('user_badges'), ptotal:(D.ptotal || {})[lid] || null};
         const ids = new Set(this.snap.shelves.map(x => x.book_id).concat(this.snap.reviews.map(x => x.book_id))); this.snap.books = (D.books || []).filter(b => ids.has(b.id)); }
       sb = window.supabase.createClient(url, key, {auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce',detectSessionInUrl:!A}});
-      setTimeout(() => { coverSb = sb; loadSharedCovers(); }, 0); // depois de o script acabar de carregar (evita usar variáveis ainda não criadas)
+      setTimeout(() => { coverSb = sb; loadSharedCovers(); setTimeout(loadMyTr, 3000); }, 0); // depois de o script acabar de carregar (evita usar variáveis ainda não criadas)
       upsertSeedBooks();
       const {data} = await sb.auth.getSession();
       if (data && data.session) { const uid = data.session.user.id;
@@ -1896,8 +1896,9 @@ function bookSheet(id){
 }
 function shortAuthors(a){ const L = String(a || '').split(/\s*(?:,|&| e )\s*/).filter(Boolean); return L.length > 3 ? L.slice(0, 3).join(', ') + ' e mais ' + (L.length - 3) : String(a || ''); }
 /* ---------- Traduzir sinopses (inglês → português de Portugal). Grátis: 5 por mês; Plus: sem limite. ---------- */
-const TR_KEY = 'ld-tr', TRC = (() => { try { return JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } })();
+const trK = b => (ME ? ME.id : '') + '|' + ccKey(b), TR_KEY = 'ld-tr', TRC = (() => { try { return JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } })();
 function enText(t){ t = ' ' + String(t || '').toLowerCase() + ' '; const en = (t.match(/ (the|and|of|to|is|with|her|his|that|for|when|she|he|they|their|from|who|this|an) /g) || []).length, pt = (t.match(/ (o|a|os|as|de|do|da|que|e|em|um|uma|para|com|não|se|ao|na|no) /g) || []).length; return en >= 4 && en > pt * 1.5; }
+function loadMyTr(){ if (!coverSb || !ME) return; coverSb.from('syn_tr').select('k,body').eq('user_id', ME.id).limit(500).then(r => { (r && r.data || []).forEach(x => { TRC[ME.id + '|' + x.k] = x.body; }); try { localStorage.setItem(TR_KEY, JSON.stringify(TRC)); } catch (e) {} }, () => {}); }
 function trSave(k, v){ TRC[k] = v; try { const ks = Object.keys(TRC); if (ks.length > 120) delete TRC[ks[0]]; localStorage.setItem(TR_KEY, JSON.stringify(TRC)); } catch (e) {} }
 async function mmTranslate(text){ const parts = [], sent = String(text).replace(/\s+\n/g, '\n').split(/(?<=[.!?…])\s+|\n+/); let cur = '';
   sent.forEach(x => { if ((cur + ' ' + x).length > 450 && cur) { parts.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; }); if (cur) parts.push(cur);
@@ -1905,22 +1906,21 @@ async function mmTranslate(text){ const parts = [], sent = String(text).replace(
   for (const q of parts.slice(0, 16)) { const r = await withTimeout(fetch('https://api.mymemory.translated.net/get?langpair=en|pt-PT&q=' + encodeURIComponent(q)), 12000), j = await r.json(), tt = (j.responseData || {}).translatedText || '';
     if (+j.responseStatus !== 200 || !tt || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(tt)) throw new Error('quota'); out.push(dec(tt)); }
   return out.join(' '); }
-async function translateSyn(b, btn){ const k = ccKey(b), t = b.synopsis || b.description || ''; if (!t) return;
+async function translateSyn(b, btn){ const k = trK(b), kb = ccKey(b), t = b.synopsis || b.description || ''; if (!t) return;
   if (btn) { btn.disabled = true; btn.textContent = 'A traduzir…'; }
   try {
     if (coverSb && ME) { const {data, error} = await coverSb.rpc('use_translation'); if (error) throw error;
       if (data && data.status === 'limite') { plusSheet('Já usou as 5 traduções grátis deste mês. Com o Plus traduz todas as sinopses que quiser.'); return; }
       if (data && data.status === 'ok' && !data.plus && data.left >= 0) setTimeout(() => toast(data.left ? 'Restam ' + plural(data.left, 'tradução grátis', 'traduções grátis') + ' este mês.' : 'Esta foi a última tradução grátis deste mês.'), 400); }
     else if (!isPlus(ME && ME.id)) { const ym = dstr().slice(0, 7), u = JSON.parse(localStorage.getItem('ld-tru') || '{}'); if (u.ym !== ym) { u.ym = ym; u.n = 0; } if (u.n >= 5) { plusSheet('Já usou as 5 traduções grátis deste mês. Com o Plus traduz todas as sinopses que quiser.'); return; } u.n++; localStorage.setItem('ld-tru', JSON.stringify(u)); }
-    if (!TRC[k] && coverSb) { const r = await coverSb.from('syn_tr').select('body').eq('k', k).maybeSingle(); if (r && r.data && r.data.body) trSave(k, r.data.body); }
-    if (!TRC[k]) { const v = await mmTranslate(t); trSave(k, v); if (coverSb && ME) coverSb.from('syn_tr').insert({k, body:v.slice(0, 8000)}).then(() => {}, () => {}); }
+    if (!TRC[k]) { const v = await mmTranslate(t); trSave(k, v); if (coverSb && ME) coverSb.from('syn_tr').upsert({user_id:ME.id, k:kb, body:v.slice(0, 8000)}).then(() => {}, () => {}); }
     b.trOn = true; const el = $('#syn'); if (el) el.innerHTML = synopsis(b);
   } catch (e) { toast(/quota/.test(e.message) ? 'O tradutor está ocupado. Tente mais tarde.' : 'Não foi possível traduzir agora.'); if (btn) { btn.disabled = false; btn.textContent = 'Traduzir'; } }
 }
 function synopsis(b, done){
   const t = b.synopsis || b.description || '';
   if (!t) return b.synFetched || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
-  const tr = b.trOn && TRC[ccKey(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
+  const tr = b.trOn !== false && TRC[trK(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join('');
   const trBtn = tr ? '<div class="sm dim" style="margin-top:8px">Tradução automática · <button class="lnk" data-act="untranslate">Ver original</button></div>'
     : enText(t) && lang() !== 'en' ? '<button class="btn ghost sm" style="margin-top:10px" data-act="translate">' + ic('globe') + 'Traduzir</button>' : '';
   return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + trBtn + (b.synopsis && b.synSrc && !tr ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
