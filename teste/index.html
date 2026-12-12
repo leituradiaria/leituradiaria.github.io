@@ -1819,13 +1819,9 @@ function viewPerfil(){
     '<section class="sec card list">' +
       '<button class="li" data-act="invite">' + ic('people') + '<div style="flex:1"><b>Convidar amigos</b><div class="sm dim">Com 10 amigos ganha um mês de Plus grátis</div></div>' + ic('chev') + '</button>' +
       '<button class="li" data-act="import">' + ic('book') + '<div style="flex:1"><b>Importar livros</b><div class="sm dim">Do Goodreads, do StoryGraph ou de um ficheiro CSV</div></div>' + ic('chev') + '</button></section>' +
-    '<section class="sec"><header><h2>Conta e dados</h2></header><div class="card list">' +
-    (live ? '' : '<button class="li" data-act="supabase">' + ic('cloud') + '<div style="flex:1"><b>Ligar ao Supabase</b><div class="sm dim">Contas reais, feed partilhado e dados na nuvem</div></div></button>') +
-    (canPdf() ? '<button class="li" data-act="pdf" data-v="' + YEAR + '">' + ic('pdf') + '<div style="flex:1"><b>O meu ano em PDF</b><div class="sm dim">Um documento para guardar ou imprimir com os livros que leu em ' + YEAR + ', as suas notas e números</div></div></button>' : '') +
-    '<button class="li" data-act="privacy">' + ic('shield') + '<div style="flex:1"><b>Política de privacidade</b><div class="sm dim">Que dados guardamos e porquê</div></div></button>' +
-    '<button class="li" data-act="terms">' + ic('book') + '<div style="flex:1"><b>Termos de utilização</b><div class="sm dim">As regras da comunidade</div></div></button>' +
-    '<button class="li" data-act="logout">' + ic('logout') + '<div style="flex:1"><b>Terminar sessão</b><div class="sm dim">' + esc(live ? 'Os seus dados ficam na nuvem' : 'Os dados ficam guardados neste aparelho') + '</div></div></button>' +
-    '<button class="li danger-li" data-act="delaccount">' + ic('trash') + '<div style="flex:1"><b>Apagar a minha conta</b><div class="sm dim">Apaga para sempre a conta e todos os dados</div></div></button></div>' +
+    '<section class="sec"><div class="card list">' +
+    (canPdf() ? '<button class="li" data-act="pdf" data-v="' + YEAR + '">' + ic('pdf') + '<div style="flex:1"><b>O meu ano em PDF</b><div class="sm dim">Os livros que leu em ' + YEAR + ', as suas notas e números</div></div></button>' : '') +
+    '<button class="li" data-act="logout">' + ic('logout') + '<div style="flex:1"><b>Terminar sessão</b><div class="sm dim">' + esc(live ? 'Os seus dados ficam na nuvem' : 'Os dados ficam guardados neste aparelho') + '</div></div></button></div>' +
     (live ? '' : '<p class="note">Modo local: os dados ficam só neste aparelho.</p>') + '</section></div>';
 }
 
@@ -2060,7 +2056,7 @@ async function catLoad(g, quiet){
   const st = catState[g] = catState[g] || {items:[], page:0, total:0, busy:false, done:false, err:false};
  
   if (st.busy && Date.now() - (st.busyAt || 0) > 45e3) st.busy = false;
-  if (st.busy || st.done || !CAT_Q[g]) return; st.busy = true; st.busyAt = Date.now(); st.err = false; st.year = st.year || YEAR;
+  if (st.busy || st.done || !CAT_Q[g]) return; const before = st.items.length; st.busy = true; st.busyAt = Date.now(); st.err = false; st.year = st.year || YEAR;
   if (route === 'explorar' && ui.genre === g && !quiet) render();
   if (APPLE_G[g] && !st.apple) { st.apple = true;
     try { const [gid, rx] = APPLE_G[g], have = new Set(st.items.map(b => normT(b.title)));
@@ -2070,7 +2066,7 @@ async function catLoad(g, quiet){
   try {
     if (Date.now() - olDownAt < 90e3) throw 'skip'; // a Open Library falhou há pouco: vai direto à reserva
     const ph = st.phase || 'ano', q = CAT_Q[g] + (ph === 'ano' ? ' first_publish_year:' + st.year : ph === 'dec' ? ' first_publish_year:[' + st.dec + ' TO ' + (st.dec + 9) + ']' : '');
-    const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS), docs = j.docs || []; st.page++; st.olFail = 0;
+    const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 15000), docs = j.docs || []; st.page++; st.olFail = 0;
     const have = new Set(st.items.map(b => b.id)), haveT = new Set(st.items.map(b => normT(b.title)));
     docs.forEach(d => { const b = olBook(d, g); if (!b || have.has(b.id) || haveT.has(normT(b.title))) return; have.add(b.id); haveT.add(normT(b.title)); if (ph === 'ano') b.year = st.year; else { b.old = true; b.sep = ph === 'dec' ? (st.dec >= 2000 ? 'Anos ' + st.dec : 'Anos ' + String(st.dec).slice(2)) : 'Mais lidos de sempre'; } remote[b.id] = remote[b.id] || b; st.items.push(b); });
     const end = !docs.length || st.page * 30 >= (j.numFound || 0);
@@ -2081,6 +2077,7 @@ async function catLoad(g, quiet){
   st.busy = false;
   // linhas do Explorar: garantir pelo menos 14 livros (se o ano atual tiver poucos, desce mais um ano)
   if (!st.err && !st.done && quiet && st.items.filter(visible).length < 14) return catLoad(g, quiet);
+  if (st.items.length > before) st.auto = 0; else if (!quiet && !st.err && !st.done && (st.auto = (st.auto || 0) + 1) < 8) return catLoad(g);
   if (route === 'explorar' && !ui.results && !sheetOpen() && (ui.genre === g || (!ui.genre && !quiet))) render();
 }
 /* Filas por género no Explorar: carregadas todas de uma vez e mostradas juntas, para o ecrã não saltar. */
@@ -2106,7 +2103,7 @@ function catView(){
     '<div class="grid">' + (() => { let last = 0, lastS = ''; const top = more.filter(b => b.top).sort((a, b) => (a.rank || 99) - (b.rank || 99)), rec = local.concat(more.filter(b => !b.old && !b.top)).sort((a, b) => (b.year || 0) - (a.year || 0)), old = more.filter(b => b.old);
       return (top.length ? '<div class="yr">Mais vendidos em Portugal</div>' + top.map(b => bk(b, '<div class="a">' + esc(b.author) + '</div>')).join('') : '') + rec.map(b => { const sep = b.year && b.year !== last ? '<div class="yr">' + b.year + '</div>' : ''; last = b.year || last; return sep + bk(b, '<div class="a">' + esc(b.author) + '</div>'); }).join('') +
         old.map(b => { const sep = b.sep !== lastS ? '<div class="yr">' + esc(b.sep) + '</div>' : ''; lastS = b.sep; return sep + bk(b, '<div class="a">' + esc(b.author) + (b.year ? ' · ' + b.year : '') + '</div>'); }).join(''); })() + (!st || st.busy ? '<div class="bk sk"><div class="cover"></div></div>'.repeat(6) : '') + '</div>' +
-    (st && st.err && !more.length ? '<div class="card empty" style="margin-top:14px"><p>' + 'Sem ligação para carregar mais livros.' + '</p><button class="btn sm" data-act="catmore">Tentar de novo</button></div>' : '') +
+    (st && st.err ? '<div class="card empty" style="margin-top:14px"><p>' + 'Não consegui carregar mais livros agora.' + '</p><button class="btn sm" data-act="catmore">Tentar de novo</button></div>' : '') +
     (st && !st.busy && !st.done && !st.err ? '<button class="btn line" id="catmore" style="width:100%;margin-top:14px;color:var(--ink)" data-act="catmore">Ver mais livros</button>' : '') + '</section>';
 }
 addEventListener('scroll', () => { const g = ui.genre, st = catState[g]; if (!g || ui.results || route !== 'explorar' || !st || st.done || (st.busy && Date.now() - (st.busyAt || 0) < 45e3)) return; if (st.err) { if (Date.now() - (st.errAt || 0) < 8000) return; st.errAt = Date.now(); }
@@ -2361,6 +2358,11 @@ function settingsSheet(){ if (!ME) return; const on = isPlus(ME.id);
       '<button class="switch" role="switch" data-act="remind" aria-checked="' + !!prefs().remind + '" aria-label="Lembrete diário"><i aria-hidden="true"></i></button></div>' +
       '<div class="row" style="margin-top:14px;gap:10px"><b style="flex:1">Idioma</b><div class="seg mini" data-notr>' + [['pt','PT'],['en','EN']].map(([k, t]) => '<button class="' + (lang() === k ? 'on' : '') + '" data-act="lang" data-v="' + k + '" aria-pressed="' + (lang() === k) + '" aria-label="' + (k === 'pt' ? 'Português' : 'English') + '">' + t + '</button>').join('') + '</div></div></div>' +
     '<h3 style="margin:22px 0 8px">Privacidade</h3><div class="card pad">' + ([['reading_private','O que estou a ler','Outras pessoas veem os livros que está a ler agora. Desligue para mostrar só quando terminar.'],['likes_off','Gostos','Outras pessoas podem pôr gosto nas suas atividades.'],['comments_off','Comentários','Outras pessoas podem comentar as suas atividades.']].map(([k, t, d], i) => '<div class="row"' + (i ? ' style="margin-top:14px"' : '') + '><div style="flex:1"><b>' + t + '</b><div class="sm dim">' + d + '</div></div><button class="switch" role="switch" data-act="priv" data-v="' + k + '" aria-checked="' + !ME[k] + '" aria-label="' + t + '"><i aria-hidden="true"></i></button></div>').join('') + '<p class="sm dim" style="margin:14px 0 0">A sua lista «Quero ler» é só sua: mais ninguém a vê.</p>') + '</div>' +
+    '<h3 style="margin:22px 0 8px">Conta e dados</h3><div class="card list">' +
+    (backend.name === 'supabase' ? '' : '<button class="li" data-act="supabase">' + ic('cloud') + '<div style="flex:1"><b>Ligar ao Supabase</b><div class="sm dim">Contas reais, feed partilhado e dados na nuvem</div></div></button>') +
+    '<button class="li" data-act="privacy">' + ic('shield') + '<div style="flex:1"><b>Política de privacidade</b><div class="sm dim">Que dados guardamos e porquê</div></div></button>' +
+    '<button class="li" data-act="terms">' + ic('book') + '<div style="flex:1"><b>Termos de utilização</b><div class="sm dim">As regras da comunidade</div></div></button>' +
+    '<button class="li danger-li" data-act="delaccount">' + ic('trash') + '<div style="flex:1"><b>Apagar a minha conta</b><div class="sm dim">Apaga para sempre a conta e todos os dados</div></div></button></div>' +
     '<button class="btn ' + (on ? 'ghost' : 'gold') + '" style="width:100%;margin-top:16px" data-act="plusopen">' + (on ? 'O meu Plus' : 'Ver o Plus') + '</button></div>'); }
 function plusSheet(why){
   const on = isPlus(ME.id), p = plusRow(ME.id) || {};
@@ -2821,7 +2823,7 @@ document.addEventListener('click', async e => {
     case 'sharebook': { const b = book(id) || remote[id]; if (b) shareBook(b); break; }
     case 'invite': inviteSheet(); break;
     case 'invitego': shareTextOut(inviteText()); break;
-    case 'catmore': if (catState[ui.genre]) catState[ui.genre].err = false; catLoad(ui.genre); break;
+    case 'catmore': if (catState[ui.genre]) { catState[ui.genre].err = false; catState[ui.genre].auto = 0; olDownAt = 0; } catLoad(ui.genre); break;
     case 'pickcat': ui.genre = v; closeSheet(); render(); scrollTo({top:0, behavior:'smooth'}); break;
     case 'genre': ui.genre = ui.genre === v ? '' : v; render(); if (ui.genre) scrollTo({top:0, behavior:'smooth'}); break;
     case 'follow': toggleFollow(id); break;
