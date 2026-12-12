@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="101">
+<meta name="ld-web" content="102">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -2094,19 +2094,19 @@ const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function inviteCode(p){ const id = String((p && p.id) || ''); if (!id) return ''; let h1 = 0x811c9dc5, h2 = 0x1b873593; for (const ch of id) { const c = ch.charCodeAt(0); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 ^ c, 2246822519) >>> 0; }
   let out = '', x = h1, y = h2; for (let i = 0; i < 6; i++) { const v = i < 3 ? x : y; out += CODE_ABC[v % CODE_ABC.length]; if (i < 3) x = Math.floor(x / CODE_ABC.length); else y = Math.floor(y / CODE_ABC.length); } return out; }
 function invitesOf(u){ return D.follows.filter(fw => { if (fw.followee_id !== u) return false; const p = profile(fw.follower_id); if (!p || !p.created_at || !fw.created_at) return false; const d = new Date(fw.created_at) - new Date(p.created_at); return d >= 0 && d < 15 * 60e3; }); }
-function rewardLevel(u){ const n = invitesOf(u).length; return n >= 10 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0; }
+function rewardLevel(u){ const n = invitesOf(u).length; return n >= 20 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0; }
 function applyInvite(code){ code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!code || !ME) return;
   const inv = D.profiles.find(p => p.id !== ME.id && inviteCode(p) === code);
   if (!inv) { setTimeout(() => toast('Código de convite não encontrado. Pode seguir o amigo mais tarde em Explorar.'), 700); return; }
   put('follows', {follower_id:ME.id, followee_id:inv.id, created_at:iso(NOW())}); setTimeout(() => toast('Entrou com o convite de ' + inv.name.split(' ')[0] + ' e já segue ' + inv.name.split(' ')[0] + '.'), 700); }
-const TIERS = [[1,'Embaixador','Moldura dourada à volta do seu avatar, em todo o lado'],[3,'Padrinho de leitura','4 cores exclusivas para o perfil'],[5,'Um mês de Plus grátis','30 dias de Plus: identidade literária, retrospetiva completa, mapa de leitura e mais'],[10,'Lenda da Leitura Diária','Título «Lenda» no perfil e no cartão partilhado']];
+const TIERS = [[1,'Embaixador','Moldura dourada à volta do seu avatar, em todo o lado'],[3,'Padrinho de leitura','4 cores exclusivas para o perfil'],[10,'Um mês de Plus grátis','30 dias de Plus: identidade literária, retrospetiva completa, mapa de leitura e mais'],[20,'Lenda da Leitura Diária','Título «Lenda» no perfil e no cartão partilhado']];
 function inviteSheet(){ const n = invitesOf(ME.id).length, code = inviteCode(ME);
-  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que instalar a app e criar conta com o seu código conta para as recompensas. Com 5 amigos ganha um mês de Plus grátis.</p>' +
+  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que instalar a app e criar conta com o seu código conta para as recompensas. Com 10 amigos ganha um mês de Plus grátis.</p>' +
     '<div class="code"><span class="sm dim">O seu código</span><b>' + esc(code) + '</b><span class="sm dim">' + plural(n, 'amigo convidado', 'amigos convidados') + '</span></div>' +
     '<button class="btn" style="width:100%" data-act="invitego">' + ic('share') + 'Enviar convite</button>' +
     '<h3 style="margin-top:24px">Recompensas</h3><div class="tiers">' + TIERS.map(([t, name, rw]) => { const ok = n >= t;
       return '<div class="card tier' + (ok ? ' on' : '') + '"><span class="medal">' + ic(ok ? 'trophy' : 'people') + '</span><div style="flex:1;min-width:0"><b>' + esc(name) + '</b><div class="sm dim">' + esc(rw) + '</div>' +
-        '<div class="bar" style="height:6px;margin-top:10px"><i style="width:' + Math.min(100, Math.round(n / t * 100)) + '%"></i></div><div class="sm" style="margin-top:6px">' + (ok ? '<b style="color:var(--accent)">Desbloqueado</b>' : Math.min(n, t) + ' de ' + plural(t, 'amigo', 'amigos')) + '</div>' + (t === 5 && ok ? '<button class="btn sm" style="margin-top:10px" data-act="claim">Ativar o meu mês de Plus</button><div id="claimout" class="sm" style="margin-top:8px"></div>' : '') + '</div></div>'; }).join('') + '</div>' +
+        '<div class="bar" style="height:6px;margin-top:10px"><i style="width:' + Math.min(100, Math.round(n / t * 100)) + '%"></i></div><div class="sm" style="margin-top:6px">' + (ok ? '<b style="color:var(--accent)">Desbloqueado</b>' : Math.min(n, t) + ' de ' + plural(t, 'amigo', 'amigos')) + '</div>' + (t === 10 && ok ? '<button class="btn sm" style="margin-top:10px" data-act="claim">Ativar o meu mês de Plus</button><div id="claimout" class="sm" style="margin-top:8px"></div>' : '') + '</div></div>'; }).join('') + '</div>' +
     (backend.name !== 'supabase' ? '<p class="note">Em modo local cada conta fica só no telemóvel onde foi criada, por isso os convites de amigos noutros telemóveis só contam com as contas online (Supabase) ligadas.</p>' : ''));
 }
 function inviteText(){ return 'Junta-te a mim na Leitura Diária! Organiza a estante, vê o que os amigos estão a ler e cumpre o desafio do ano. Ao criar conta usa o meu código ' + inviteCode(ME) + ' e ficamos ligados.\n\nInstala aqui: ' + SITE; }
@@ -2680,7 +2680,7 @@ document.addEventListener('click', async e => {
     case 'claim': { const o = $('#claimout'); if (!backend.claimReward) { toast('A recompensa precisa de conta online.'); break; } el.disabled = true; try { const r = await backend.claimReward();
       if (r.status === 'ok' || r.status === 'ja') { D.plus = (D.plus || []).filter(p => p.user_id !== ME.id).concat({user_id:ME.id, plan:r.plan || 'convite', until:r.until, trial_used:true}); saveDevice();
         o.innerHTML = '<b style="color:var(--accent)">' + (r.status === 'ok' ? 'Plus ativado! ' : 'Já recebeu este prémio. ') + '</b>Plus ' + esc(plusUntil()) + '.'; if (r.status === 'ok') { toast('Ganhou um mês de Plus!'); render(); } }
-      else if (r.status === 'faltam') o.textContent = 'Ainda contam ' + r.invites + ' amigos confirmados. Faltam ' + (5 - r.invites) + '.';
+      else if (r.status === 'faltam') o.textContent = 'Ainda contam ' + r.invites + ' amigos confirmados. Faltam ' + (10 - r.invites) + '.';
       else o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } catch (x) { o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } el.disabled = false; break; }
     case 'privacy': openUrl(SITE + '/privacidade.html'); break;
     case 'terms': openUrl(SITE + '/termos.html'); break;
