@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="108">
+<meta name="ld-web" content="109">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1283,6 +1283,7 @@ function importRows(txt){
     cR = col('my rating', 'star rating', 'rating', 'nota', 'avaliacao', 'classificacao'), cS = col('exclusive shelf', 'read status', 'shelf', 'status', 'estado', 'estante'),
     cD = col('date read', 'last date read', 'end', 'end date', 'date finished', 'finished', 'data de fim', 'fim', 'data de leitura', 'lido em'), cSt = col('start', 'start date', 'date started', 'inicio', 'data de inicio'), cImg = col('image url', 'cover', 'cover url', 'capa'), cDs = col('description', 'descricao', 'sinopse'), cTg = col('tags', 'genres', 'generos', 'categorias'), cP = col('number of pages', 'pages', 'paginas', 'n paginas'), cY = col('year published', 'original publication year', 'ano'), cV = col('my review', 'review', 'comment', 'comments', 'notes', 'critica', 'opiniao', 'comentario');
   if (cT < 0) return {err:'O ficheiro precisa de uma coluna com o título do livro (Title ou Título).'};
+  if (R.slice(1).filter(r => r.some(c => /^author\s*\d+$/i.test(String(c).trim()))).length >= 2) return {err:'Este é o ficheiro de exemplo da outra app, não a sua lista. Exporte a sua biblioteca nessa app e importe esse ficheiro.'};
   const ST = s => { s = normT(s); return /currently|reading|a ler|lendo|lendo agora/.test(s) ? 'lendo' : /to read|to-read|quero|want|wish|para ler|ler depois/.test(s) ? 'quero' : /^read$|^lido|^lidos|finished|terminad|^read /.test(s) || s === 'read' ? 'lido' : /gave up|abandon|dnf|did not finish|desisti|nao terminad/.test(s) ? 'desisti' : ''; };
   const g = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   const out = []; let gaveUp = 0;
