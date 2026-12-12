@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="100">
+<meta name="ld-web" content="101">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1742,7 +1742,7 @@ function viewAuth(){
       '<div class="sm dim" id="abh" style="margin-top:6px">Não aparece no seu perfil. Quem tem menos de 18 anos não vê livros +18.</div>' +
       '<label class="f" for="ai">Código de convite <span class="dim">(opcional)</span></label><input class="in" id="ai" name="invite" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Ex.: K7Q2MX" maxlength="8">' : '') +
     '<label class="f" for="ae">Email</label><input class="in" id="ae" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required inputmode="email" placeholder="nome@exemplo.com">' +
-    '<label class="f" for="ap">Palavra-passe</label><input class="in" id="ap" name="password" type="password" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" required minlength="6" placeholder="Mínimo 6 caracteres">' +
+    '<label class="f" for="ap">Palavra-passe</label><input class="in" id="ap" name="password" type="password" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" required minlength="6" placeholder="' + (reg ? 'Maiúsculas, números e símbolos' : '') + '">' +
     (reg ? '<p class="sm dim" style="margin:14px 0 0">Ao criar conta, aceita os <a href="' + SITE + '/termos.html" data-act="url">Termos de utilização</a> e a <a href="' + SITE + '/privacidade.html" data-act="url">Política de privacidade</a>. Se tem menos de 13 anos, peça a um dos pais para o ajudar a criar a conta.</p>' : '') +
     '<div class="err" id="aerr">' + esc(ui.authErr) + '</div><button class="btn" id="asub">' + (reg ? 'Criar conta' : 'Entrar') + '</button>' +
     (!live ? '<button type="button" class="btn ghost" data-act="demo">Experimentar com a conta de demonstração</button><p class="note">Modo local: as contas ficam só neste aparelho. Ligue o Supabase no perfil para contas reais.</p>' : '') + '</form></div>';
@@ -2099,14 +2099,14 @@ function applyInvite(code){ code = String(code || '').toUpperCase().replace(/[^A
   const inv = D.profiles.find(p => p.id !== ME.id && inviteCode(p) === code);
   if (!inv) { setTimeout(() => toast('Código de convite não encontrado. Pode seguir o amigo mais tarde em Explorar.'), 700); return; }
   put('follows', {follower_id:ME.id, followee_id:inv.id, created_at:iso(NOW())}); setTimeout(() => toast('Entrou com o convite de ' + inv.name.split(' ')[0] + ' e já segue ' + inv.name.split(' ')[0] + '.'), 700); }
-const TIERS = [[1,'Embaixador','Moldura dourada à volta do seu avatar, em todo o lado'],[3,'Padrinho de leitura','4 cores exclusivas para o perfil'],[10,'Lenda da Leitura Diária','Título «Lenda» no perfil e no cartão partilhado'],[20,'Desconto num livro','Um código de desconto para usar num livro à sua escolha']];
+const TIERS = [[1,'Embaixador','Moldura dourada à volta do seu avatar, em todo o lado'],[3,'Padrinho de leitura','4 cores exclusivas para o perfil'],[5,'Um mês de Plus grátis','30 dias de Plus: identidade literária, retrospetiva completa, mapa de leitura e mais'],[10,'Lenda da Leitura Diária','Título «Lenda» no perfil e no cartão partilhado']];
 function inviteSheet(){ const n = invitesOf(ME.id).length, code = inviteCode(ME);
-  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que instalar a app e criar conta com o seu código conta para as recompensas. Com 20 amigos ganha um código de desconto num livro.</p>' +
+  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que instalar a app e criar conta com o seu código conta para as recompensas. Com 5 amigos ganha um mês de Plus grátis.</p>' +
     '<div class="code"><span class="sm dim">O seu código</span><b>' + esc(code) + '</b><span class="sm dim">' + plural(n, 'amigo convidado', 'amigos convidados') + '</span></div>' +
     '<button class="btn" style="width:100%" data-act="invitego">' + ic('share') + 'Enviar convite</button>' +
     '<h3 style="margin-top:24px">Recompensas</h3><div class="tiers">' + TIERS.map(([t, name, rw]) => { const ok = n >= t;
       return '<div class="card tier' + (ok ? ' on' : '') + '"><span class="medal">' + ic(ok ? 'trophy' : 'people') + '</span><div style="flex:1;min-width:0"><b>' + esc(name) + '</b><div class="sm dim">' + esc(rw) + '</div>' +
-        '<div class="bar" style="height:6px;margin-top:10px"><i style="width:' + Math.min(100, Math.round(n / t * 100)) + '%"></i></div><div class="sm" style="margin-top:6px">' + (ok ? '<b style="color:var(--accent)">Desbloqueado</b>' : Math.min(n, t) + ' de ' + plural(t, 'amigo', 'amigos')) + '</div>' + (t === 20 && ok ? '<button class="btn sm" style="margin-top:10px" data-act="claim">Receber o meu código</button><div id="claimout" class="sm" style="margin-top:8px"></div>' : '') + '</div></div>'; }).join('') + '</div>' +
+        '<div class="bar" style="height:6px;margin-top:10px"><i style="width:' + Math.min(100, Math.round(n / t * 100)) + '%"></i></div><div class="sm" style="margin-top:6px">' + (ok ? '<b style="color:var(--accent)">Desbloqueado</b>' : Math.min(n, t) + ' de ' + plural(t, 'amigo', 'amigos')) + '</div>' + (t === 5 && ok ? '<button class="btn sm" style="margin-top:10px" data-act="claim">Ativar o meu mês de Plus</button><div id="claimout" class="sm" style="margin-top:8px"></div>' : '') + '</div></div>'; }).join('') + '</div>' +
     (backend.name !== 'supabase' ? '<p class="note">Em modo local cada conta fica só no telemóvel onde foi criada, por isso os convites de amigos noutros telemóveis só contam com as contas online (Supabase) ligadas.</p>' : ''));
 }
 function inviteText(){ return 'Junta-te a mim na Leitura Diária! Organiza a estante, vê o que os amigos estão a ler e cumpre o desafio do ano. Ao criar conta usa o meu código ' + inviteCode(ME) + ' e ficamos ligados.\n\nInstala aqui: ' + SITE; }
@@ -2223,7 +2223,7 @@ function plusSheet(why){
   openSheet('<div class="plushero"><span class="plusb lg">Plus</span><h2>Leitura Diária Plus</h2><p class="dim">' + esc(why || (on ? 'O Plus está ativo ' + plusUntil() + '. Obrigado por apoiar a Leitura Diária!' : 'Leia mais, perceba melhor os seus hábitos e leia com os amigos.')) + '</p></div>' + (on ? plusPanel() + '<h3 style="margin:24px 0 4px">O que o Plus lhe dá</h3>' : '') +
     '<div class="pfeats">' + PLUS_FEATS.map(([i, t, d]) => '<div class="pfeat"><span class="medal">' + ic(i) + '</span><div><b>' + t + '</b><small>' + d + '</small></div></div>').join('') + '</div>' +
     (on ? '' : '<p class="sm dim" style="margin:18px 0 0">A estante, o desafio, as conquistas, as críticas e os números continuam grátis. Isto é o que só o Plus tem:</p>') + '<table class="cmpt"><thead><tr><th>Só no Plus</th><th>Grátis</th><th>Plus</th></tr></thead><tbody>' + PLUS_CMP.map(([t, f, p]) => '<tr><td>' + t + '</td><td class="' + (f === '—' ? 'n' : '') + '">' + f + '</td><td class="y">' + p + '</td></tr>').join('') + '</tbody></table>' +
-    (on && p.plan !== 'trial' ? '' : '<div class="plans" role="radiogroup" aria-label="Planos">' + PLANS.map(([k, n, pr, s, tag]) => '<button type="button" role="radio" class="plan" data-act="plan" data-v="' + k + '" aria-checked="' + (plusPlan === k) + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + n + '</b><span class="pp">' + pr + '</span><small>' + s + '</small></button>').join('') + '</div>' +
+    (on && p.plan !== 'trial' && p.plan !== 'convite' ? '' : '<div class="plans" role="radiogroup" aria-label="Planos">' + PLANS.map(([k, n, pr, s, tag]) => '<button type="button" role="radio" class="plan" data-act="plan" data-v="' + k + '" aria-checked="' + (plusPlan === k) + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + n + '</b><span class="pp">' + pr + '</span><small>' + s + '</small></button>').join('') + '</div>' +
     (!trialUsed() ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plustrial">Experimentar 3 dias grátis</button><p class="note" style="text-align:center">Sem cartão e sem cobranças: ao fim de 3 dias o Plus desliga-se sozinho, a não ser que escolha um plano.</p>'
       : '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plusbuy">' + (on ? 'Continuar com o Plus' : 'Assinar o Plus') + '</button><p class="note" style="text-align:center">Pagamento seguro pela Google Play. Pode cancelar quando quiser.</p>')));
 }
@@ -2678,9 +2678,10 @@ document.addEventListener('click', async e => {
     case 'editprofile': profileSheet(); break;
     case 'supabase': supabaseSheet(); break;
     case 'claim': { const o = $('#claimout'); if (!backend.claimReward) { toast('A recompensa precisa de conta online.'); break; } el.disabled = true; try { const r = await backend.claimReward();
-      if (r.status === 'ok') o.innerHTML = 'O seu código: <b style="font-size:18px;letter-spacing:1px;user-select:all">' + esc(r.code) + '</b>' + (r.note ? '<div class="dim">' + esc(r.note) + '</div>' : '');
-      else if (r.status === 'faltam') o.textContent = 'Ainda contam ' + r.invites + ' amigos confirmados. Faltam ' + (20 - r.invites) + '.';
-      else o.textContent = 'Já tem direito ao desconto! Os códigos estão a ser preparados: volte aqui dentro de alguns dias.'; } catch (x) { o.textContent = 'Não foi possível pedir o código. Tente mais tarde.'; } el.disabled = false; break; }
+      if (r.status === 'ok' || r.status === 'ja') { D.plus = (D.plus || []).filter(p => p.user_id !== ME.id).concat({user_id:ME.id, plan:r.plan || 'convite', until:r.until, trial_used:true}); saveDevice();
+        o.innerHTML = '<b style="color:var(--accent)">' + (r.status === 'ok' ? 'Plus ativado! ' : 'Já recebeu este prémio. ') + '</b>Plus ' + esc(plusUntil()) + '.'; if (r.status === 'ok') { toast('Ganhou um mês de Plus!'); render(); } }
+      else if (r.status === 'faltam') o.textContent = 'Ainda contam ' + r.invites + ' amigos confirmados. Faltam ' + (5 - r.invites) + '.';
+      else o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } catch (x) { o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } el.disabled = false; break; }
     case 'privacy': openUrl(SITE + '/privacidade.html'); break;
     case 'terms': openUrl(SITE + '/termos.html'); break;
     case 'delaccount': deleteSheet(); break;
@@ -2742,7 +2743,7 @@ document.addEventListener('submit', async e => {
     if (reg && !name) return err('Diga-nos o seu nome.'); const handle = reg ? handleClean($('#ah').value) : ''; if (reg && handleErr(handle)) { $('#ah').focus(); return err(handleErr(handle)); } if (reg && birthError(birth)) { $('#ab').focus(); return err(birthError(birth)); } if (!email) return err('Escreva o seu email.'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Este email não parece válido. Confirme se tem @ e domínio.'); if (pass.length < 6) return err('A palavra-passe precisa de 6 caracteres ou mais.');
     $('#asub').disabled = true; $('#asub').textContent = reg ? 'A criar conta…' : 'A entrar…';
     const invite = reg ? ($('#ai').value || '') : '';
-    try { if (reg) { if (await pwnedPass(pass)) throw new Error('Esta palavra-passe já apareceu em fugas de dados noutros sites. Por segurança, escolha outra.'); await backend.signUp(email, pass, name, birth, handle); applyInvite(invite); } else await backend.signIn(email, pass); ui.authErr = ''; D.loginFail = null; importLegacy(); syncBadgesSilently(); route = 'inicio'; history.replaceState(null, '', '#inicio'); render(); afterLoginLinks(); }
+    try { if (reg) { if (pass.length < 8 || !/[A-Z]/.test(pass) || !/[0-9]/.test(pass) || !/[^A-Za-z0-9]/.test(pass) || await pwnedPass(pass)) throw new Error('Senha fraca. Ex.: Livro+2026*'); await backend.signUp(email, pass, name, birth, handle); applyInvite(invite); } else await backend.signIn(email, pass); ui.authErr = ''; D.loginFail = null; importLegacy(); syncBadgesSilently(); route = 'inicio'; history.replaceState(null, '', '#inicio'); render(); afterLoginLinks(); }
     catch (x) { if (!reg && /errad|invalid/i.test(x.message || '')) { const k = D.loginFail = D.loginFail || {n:0, until:0}; k.n++; if (k.n >= 3) k.until = Date.now() + Math.min(300000, 15000 * 2 ** (k.n - 3)); saveDevice(); } err(x.message || 'Algo correu mal.'); $('#asub').disabled = false; $('#asub').textContent = reg ? 'Criar conta' : 'Entrar'; }
   }
 });
