@@ -2056,7 +2056,7 @@ async function catLoad(g, quiet){
   const st = catState[g] = catState[g] || {items:[], page:0, total:0, busy:false, done:false, err:false};
  
   if (st.busy && Date.now() - (st.busyAt || 0) > 45e3) st.busy = false;
-  if (st.busy || st.done || !CAT_Q[g]) return; const before = st.items.length; st.busy = true; st.busyAt = Date.now(); st.err = false; st.year = st.year || YEAR;
+  if (st.busy || st.done || !CAT_Q[g]) return; const before = st.items.length; let olOk = false; if (!st.auto) st.t0 = Date.now(); st.busy = true; st.busyAt = Date.now(); st.err = false; st.year = st.year || YEAR;
   if (route === 'explorar' && ui.genre === g && !quiet) render();
   if (APPLE_G[g] && !st.apple) { st.apple = true;
     try { const [gid, rx] = APPLE_G[g], have = new Set(st.items.map(b => normT(b.title)));
@@ -2066,7 +2066,7 @@ async function catLoad(g, quiet){
   try {
     if (Date.now() - olDownAt < 90e3) throw 'skip'; // a Open Library falhou há pouco: vai direto à reserva
     const ph = st.phase || 'ano', q = CAT_Q[g] + (ph === 'ano' ? ' first_publish_year:' + st.year : ph === 'dec' ? ' first_publish_year:[' + st.dec + ' TO ' + (st.dec + 9) + ']' : '');
-    const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 15000), docs = j.docs || []; st.page++; st.olFail = 0;
+    const j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 15000), docs = j.docs || []; st.page++; st.olFail = 0; olOk = true;
     const have = new Set(st.items.map(b => b.id)), haveT = new Set(st.items.map(b => normT(b.title)));
     docs.forEach(d => { const b = olBook(d, g); if (!b || have.has(b.id) || haveT.has(normT(b.title))) return; have.add(b.id); haveT.add(normT(b.title)); if (ph === 'ano') b.year = st.year; else { b.old = true; b.sep = ph === 'dec' ? (st.dec >= 2000 ? 'Anos ' + st.dec : 'Anos ' + String(st.dec).slice(2)) : 'Mais lidos de sempre'; } remote[b.id] = remote[b.id] || b; st.items.push(b); });
     const end = !docs.length || st.page * 30 >= (j.numFound || 0);
@@ -2077,7 +2077,8 @@ async function catLoad(g, quiet){
   st.busy = false;
   // linhas do Explorar: garantir pelo menos 14 livros (se o ano atual tiver poucos, desce mais um ano)
   if (!st.err && !st.done && quiet && st.items.filter(visible).length < 14) return catLoad(g, quiet);
-  if (st.items.length > before) st.auto = 0; else if (!quiet && !st.err && !st.done && (st.auto = (st.auto || 0) + 1) < 8) return catLoad(g);
+  if (st.items.length > before) st.auto = 0; else if (!quiet && olOk && !st.err && !st.done && Date.now() - st.t0 < 20e3 && (st.auto = (st.auto || 0) + 1) < 8) return catLoad(g);
+  st.auto = 0;
   if (route === 'explorar' && !ui.results && !sheetOpen() && (ui.genre === g || (!ui.genre && !quiet))) render();
 }
 /* Filas por género no Explorar: carregadas todas de uma vez e mostradas juntas, para o ecrã não saltar. */
@@ -2102,7 +2103,8 @@ function catView(){
     '<p class="sm dim" style="margin:-6px 0 12px">Do mais recente para o mais antigo: primeiro os mais vendidos da Apple Books Portugal e os lançamentos de cada ano; continue a descer para ver o resto do catálogo, década a década.</p>' +
     '<div class="grid">' + (() => { let last = 0, lastS = ''; const top = more.filter(b => b.top).sort((a, b) => (a.rank || 99) - (b.rank || 99)), rec = local.concat(more.filter(b => !b.old && !b.top)).sort((a, b) => (b.year || 0) - (a.year || 0)), old = more.filter(b => b.old);
       return (top.length ? '<div class="yr">Mais vendidos em Portugal</div>' + top.map(b => bk(b, '<div class="a">' + esc(b.author) + '</div>')).join('') : '') + rec.map(b => { const sep = b.year && b.year !== last ? '<div class="yr">' + b.year + '</div>' : ''; last = b.year || last; return sep + bk(b, '<div class="a">' + esc(b.author) + '</div>'); }).join('') +
-        old.map(b => { const sep = b.sep !== lastS ? '<div class="yr">' + esc(b.sep) + '</div>' : ''; lastS = b.sep; return sep + bk(b, '<div class="a">' + esc(b.author) + (b.year ? ' · ' + b.year : '') + '</div>'); }).join(''); })() + (!st || st.busy ? '<div class="bk sk"><div class="cover"></div></div>'.repeat(6) : '') + '</div>' +
+        old.map(b => { const sep = b.sep !== lastS ? '<div class="yr">' + esc(b.sep) + '</div>' : ''; lastS = b.sep; return sep + bk(b, '<div class="a">' + esc(b.author) + (b.year ? ' · ' + b.year : '') + '</div>'); }).join(''); })() + (!st || (st.busy && !(local.length + more.length)) ? '<div class="bk sk"><div class="cover"></div></div>'.repeat(6) : '') + '</div>' +
+    (st && st.busy && (local.length + more.length) ? '<p class="sm dim" style="text-align:center;margin:18px 0" role="status">A carregar mais livros…</p>' : '') +
     (st && st.err ? '<div class="card empty" style="margin-top:14px"><p>' + 'Não consegui carregar mais livros agora.' + '</p><button class="btn sm" data-act="catmore">Tentar de novo</button></div>' : '') +
     (st && !st.busy && !st.done && !st.err ? '<button class="btn line" id="catmore" style="width:100%;margin-top:14px;color:var(--ink)" data-act="catmore">Ver mais livros</button>' : '') + '</section>';
 }
