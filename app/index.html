@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="92">
+<meta name="ld-web" content="93">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -100,7 +100,7 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 /* Capas */
 .cover{position:relative;aspect-ratio:2/3;border-radius:4px 8px 8px 4px;overflow:hidden;background:var(--surface-2);box-shadow:0 1px 1px rgba(0,0,0,.15),0 8px 18px -8px rgba(0,0,0,.45);container-type:inline-size}
 .cover::before{content:"";position:absolute;inset:0 auto 0 0;width:5%;background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.12),transparent);z-index:2}
-.cover img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .35s ease}.cover img.ok{opacity:1}
+.cover img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s ease}.cover img.ok{opacity:1}
 @media (prefers-reduced-motion:reduce){.cover img{transition:none}}
 .gen{position:absolute;inset:0;display:flex;flex-direction:column;padding:11cqw 10cqw;color:#fff8ef}
 .gen::after{content:"";position:absolute;inset:5cqw;border:1px solid rgba(255,255,255,.28);border-radius:2px}
@@ -1359,7 +1359,7 @@ function loadSugg(b){
     if (pick.length > 1) lists.push(await searchOpenLibrary('subject:"' + pick[0] + '" subject:"' + pick[1] + '"' + fic).catch(() => []));
     for (const s of pick) { lists.push(await searchOpenLibrary('subject:"' + s + '"' + fic + ' language:por').catch(() => [])); if (lists.flat().length < 12) lists.push(await searchOpenLibrary('subject:"' + s + '"' + fic).catch(() => [])); }
     let sim = lists.flat();
-    if (!sim.length && (b.genres || []).length) sim = D.books.filter(x => x.id !== b.id && (x.genres || []).some(g => g !== '+18' && (b.genres || []).includes(g)));
+    if (!sim.length && (b.genres || []).length) { const GEN = /^(\+18|fic[cç][aã]o|fiction|literatura|romance|livros?|geral|general|ficci[oó]n)$/i; sim = D.books.filter(x => x.id !== b.id && (x.genres || []).some(g => !GEN.test(g) && (b.genres || []).includes(g))); }
     const perAuthor = {};
     S.parecidos = sim.filter(x => { const k = norm(String(x.author || '').split(',')[0]); if (a && k.includes(norm(a))) return false; if ((perAuthor[k] = (perAuthor[k] || 0) + 1) > 2) return false; return keep(x); }).slice(0, 14);
     S.busy = false;
@@ -1437,8 +1437,11 @@ function gen(b){ let h = 0; for (const c of String(b.title)) h = (h * 31 + c.cha
 /* Capas automáticas: os livros sem capa (incluindo os do catálogo inicial) vão buscá-la
    ao Google Books / Open Library na primeira vez que aparecem; o endereço fica guardado no livro. */
 const coverQ = [], coverWait = new Set(); let coverRun = 0;
-function needCover(b){ if (b && b.noCover && (!b.btTried || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); coverQ.push(b); pumpCovers(); }
-function pumpCovers(){ while (coverRun < 6 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
+const CC_KEY = 'ld-covers', ccKey = b => normT(String(b.title || '').split(':')[0]) + '|' + normT(String(b.author || '').split(',')[0]);
+let CC = {}; try { CC = JSON.parse(localStorage.getItem(CC_KEY) || '{}'); } catch (e) {}
+let ccT = 0; function ccSave(){ clearTimeout(ccT); ccT = setTimeout(() => { try { const k = Object.keys(CC); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete CC[x]); localStorage.setItem(CC_KEY, JSON.stringify(CC)); } catch (e) {} }, 800); }
+function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; return; } } if (b && b.noCover && (!b.btTried || Date.now() - (b.noCoverAt || 0) > 3 * 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); coverQ.push(b); pumpCovers(); }
+function pumpCovers(){ while (coverRun < 10 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
 /* A capa só é aceite se o título bater certo (ex.: "Duna" não pode ficar com a capa de "Imperador Deus de Duna").
    Primeiro a edição portuguesa na Open Library, depois o Google Books. */
 const normT = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1465,13 +1468,13 @@ async function findCover(b){
     const x = (j.items || []).find(x => x.cover && ((b.isbn && x.isbn === b.isbn) || titleOk(x.title, t))); if (x) url = x.cover; } catch (e) {}
   b.btTried = 1;
   if (!url && !answered) { coverWait.delete(b.id); return; } // sem rede: volta a tentar mais tarde
-  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; } else { b.noCover = true; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
+  if (url) { b.cover_url = url; b.autoCover = true; b.cv = 2; CC[ccKey(b)] = url; ccSave(); } else { b.noCover = true; b.noCoverAt = Date.now(); } // nenhuma capa certa: fica a capa gerada
   if (book(b.id)) saveDevice();
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); });
 }
 const coverOk = new Set();
-function cover(b, style){ if (b.autoCover && !b.cv) { b.cover_url = ''; b.autoCover = false; b.noCover = false; } const src = b.cover_url; if (!src) needCover(b);
-  return '<div class="cover" data-cb="' + esc(b.id) + '" style="' + (style || '') + '">' + (isAdult(b) ? '<span class="b18" aria-label="Para maiores de 18">18+</span>' : '') + (src ? gen(b) + '<img alt="" width="220" height="330" loading="lazy" decoding="async" referrerpolicy="no-referrer"' + (coverOk.has(src) ? ' class="ok"' : '') + ' src="' + esc(src) + '" data-b="' + esc(b.id) + '">' : gen(b)) + '</div>'; }
+function cover(b, style){ if (b.autoCover && !b.cv) { b.cover_url = ''; b.autoCover = false; b.noCover = false; } if (!b.cover_url) needCover(b); const src = b.cover_url;
+  return '<div class="cover" data-cb="' + esc(b.id) + '" style="' + (style || '') + '">' + (isAdult(b) ? '<span class="b18" aria-label="Para maiores de 18">18+</span>' : '') + (src ? gen(b) + '<img alt="" width="220" height="330" decoding="async" referrerpolicy="no-referrer"' + (coverOk.has(src) ? ' class="ok"' : '') + ' src="' + esc(src) + '" data-b="' + esc(b.id) + '">' : gen(b)) + '</div>'; }
 document.addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.b) return; const b = book(i.dataset.b) || remote[i.dataset.b]; if (!b) return;
   const n = +(i.dataset.retry || 0); if (n < 3 && /mzstatic|openlibrary/.test(i.src)) { i.dataset.retry = n + 1; const u = i.src; setTimeout(() => { i.src = u + (u.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 700 * (n + 1) + Math.random() * 600); return; } // servidor ocupado: tenta outra vez
   if (b.autoCover) { b.cover_url = ''; b.autoCover = false; b.noCover = true; if (book(b.id)) saveDevice(); } // capa automática estragada: não insistir
@@ -1786,7 +1789,10 @@ function stores(b){
   const tt = String(b.title || '').split(/\s[:–—-]\s|:/)[0].replace(/\([^)]*\)|\[[^\]]*\]/g, ''), au = String(b.author || '').split(/[,;&]| e /)[0].trim().split(' ').pop(); // só o apelido: com o nome completo as lojas quase não encontram
   const q = enc(tt + ' ' + au), k = q;
   const apId = String(b.id || '').startsWith('ap:') ? b.id.slice(3) : '';
-  const buy = [['Bertrand','B','#00539b',aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + k),'Livrarias em Portugal'],['Wook','W','#e30613',aff('wook', 'https://www.wook.pt/pesquisa?keyword=' + k),'Livraria online'],['FNAC','F','#e1a400',aff('fnac', 'https://www.fnac.pt/SearchResult/ResultList.aspx?Search=' + k),'Livros e e-books'],['Amazon','a','#232f3e',aff('amazon', 'https://www.amazon.es/s?k=' + k + '&i=stripbooks'),'Papel e Kindle']].concat(apId ? [['Apple Books','A','#fb5c74',aff('apple', 'https://books.apple.com/pt/book/id' + apId),'E-book no iPhone, iPad e Mac']] : []).concat([['Kobo','K','#bf0000',aff('kobo', 'https://www.kobo.com/pt/pt/search?query=' + q),'E-books e audiolivros'],['Google Play Livros','G','#01875f','https://play.google.com/store/search?c=books&q=' + q,'E-books no telemóvel']]);
+  const isbn = String(b.isbn || '').replace(/[^0-9X]/gi, ''), okIsbn = /^97[89]\d{10}$/.test(isbn);
+  const buy = (okIsbn ? [['Bertrand','B','#00539b',aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + isbn),'Livrarias em Portugal'],['Wook','W','#e30613',aff('wook', 'https://www.wook.pt/pesquisa?keyword=' + isbn),'Livraria online']] : [])
+    .concat([['FNAC','F','#e1a400',aff('fnac', 'https://www.fnac.pt/SearchResult/ResultList.aspx?Search=' + k),'Livros e e-books'],['Amazon','a','#232f3e',aff('amazon', 'https://www.amazon.es/s?k=' + k + '&i=stripbooks'),'Papel e Kindle']])
+    .concat(apId ? [['Apple Books','A','#fb5c74',aff('apple', 'https://books.apple.com/pt/book/id' + apId),'E-book no iPhone, iPad e Mac']] : []);
   const row = l => '<div class="stores">' + l.map(([n, m, c, u, d]) => '<a class="store" href="' + esc(u) + '" target="_blank" rel="noopener sponsored" data-act="url"><span class="sto" style="background:' + c + '">' + m + '</span><span><b>' + n + '</b><small>' + d + '</small></span>' + ic('ext') + '</a>').join('') + '</div>';
   return '<section class="sec"><header><h3>Onde comprar</h3></header>' + row(buy) + '<p class="note">Os botões abrem a pesquisa deste livro em cada loja.' + (affOn() ? ' Alguns links de compra são de afiliado: se comprar através deles, a Leitura Diária pode receber uma pequena comissão, sem nenhum custo extra para si.' : '') + '</p></section>';
 }
@@ -2016,7 +2022,7 @@ function shareBook(b){ const e = ME && entry(ME.id, b.id), r = ME && review(ME.i
   const head = (st === 'lendo' ? '📖 Estou a ler' : st === 'lido' ? '✅ Li' : st === 'quero' ? '🔖 Quero ler' : '📚 Recomendo') + ' «' + b.title + '»' + (b.author ? ', de ' + b.author : '') + '.';
   const prog = st === 'lendo' && pg ? ' Vou na página ' + pg + (tot ? ' de ' + tot : '') + '.' : '';
   const rate = r && r.rating ? '\nA minha nota: ' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) : '';
-  shareOut(head + prog + rate + '\n\nVer o livro: ' + aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + String(k).replace(/%20/g, '+')) + (ME ? '\n\nSegue-me na Leitura Diária: ' + profileLink(ME) : '')); }
+  shareOut(head + prog + rate + '\n\nVer o livro: ' + (/^97[89]\d{10}$/.test(String(b.isbn || '')) ? aff('bertrand', 'https://www.bertrand.pt/pesquisa/' + b.isbn) : aff('fnac', 'https://www.fnac.pt/SearchResult/ResultList.aspx?Search=' + String(k).replace(/%20/g, '+'))) + (ME ? '\n\nSegue-me na Leitura Diária: ' + profileLink(ME) : '')); }
 function shareProfile(){ const n = D.shelves.filter(x => x.user_id === ME.id && x.status === 'lido').length, now = D.shelves.filter(x => x.user_id === ME.id && x.status === 'lendo').map(x => book(x.book_id)).filter(Boolean)[0];
   shareOut('Segue-me na Leitura Diária! 📚\n\n' + ME.name + ' · @' + ME.handle + (n ? '\nJá li ' + n + (n === 1 ? ' livro' : ' livros') + ' na app.' : '') + (now ? '\nAgora estou a ler «' + now.title + '».' : '') +
     '\n\nVeja o meu perfil: ' + profileLink(ME) + '\n\nSe ainda não tem a app, instale-a por esse link e use o meu código ' + inviteCode(ME) + ' ao criar conta: ficamos logo ligados.'); }
