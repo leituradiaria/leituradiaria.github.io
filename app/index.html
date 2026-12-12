@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="96">
+<meta name="ld-web" content="97">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -73,6 +73,9 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 .brand{font-family:var(--serif);font-weight:700;font-size:19px;display:flex;align-items:center;gap:8px}
 .brand svg{width:22px;height:22px}
 .hello{font-size:34px;line-height:1.05;margin:4px 0 6px}
+.bell{position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--ink)}.bell svg{width:21px;height:21px}
+.bdot{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--g2,#e0a84a);color:#1a1208;font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+.nrow{display:flex;gap:12px;align-items:center}.nrow.new{background:rgba(var(--grgb,224,168,74),.10)}.nrow .av{flex:none}
 .mode{font-size:12.5px;padding:4px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line);color:var(--dim)}
 
 /* Livro em leitura */
@@ -942,7 +945,7 @@ const COLS = {profiles:['id','name','handle','bio','color','annual_goal','avatar
   shelves:['user_id','book_id','status','progress','started_at','finished_at','added_at','updated_at','mature'],
   reviews:['user_id','book_id','rating','body','created_at','updated_at'], reading_logs:['id','user_id','book_id','day','pages'],
   activities:['id','user_id','type','book_id','rating','body','badge_id','created_at'], follows:['follower_id','followee_id','created_at'],
-  activity_likes:['activity_id','user_id'], activity_comments:['id','activity_id','user_id','body','created_at'], user_badges:['user_id','badge_id','earned_at'],
+  activity_likes:['activity_id','user_id','created_at'], activity_comments:['id','activity_id','user_id','body','created_at'], user_badges:['user_id','badge_id','earned_at'],
   plus:['user_id','plan','until','trial_used'], clubs:['id','name','book_id','owner_id','code','created_at','goal_page','goal_date'], club_members:['club_id','user_id','joined_at'], club_posts:['id','club_id','user_id','body','created_at','page'], club_votes:['club_id','user_id','book_id','created_at'], quotes:['id','user_id','book_id','body','page','created_at']};
 function sbRow(t, row){ const o = {}; (COLS[t] || Object.keys(row)).forEach(k => { if (row[k] !== undefined) o[k] = row[k]; });
   if (t === 'books') { o.genres = Array.isArray(o.genres) ? o.genres.map(String) : []; o.year = parseInt(o.year) || null; o.pages = parseInt(o.pages) || 0; if (o.series_n != null) o.series_n = String(o.series_n); o.title = String(o.title || ''); o.author = String(o.author || ''); o.description = String(o.description || ''); }
@@ -1209,7 +1212,27 @@ function commentsSheet(aid){ const a = D.activities.find(x => x.id === aid); if 
   openSheet('<h2>Comentários</h2>' + (list.length ? '<div class="cmts">' + list.map(c => { const p = profile(c.user_id) || {name:'Leitor'}, can = c.user_id === ME.id || a.user_id === ME.id;
       return '<div class="cmt">' + avatar(p) + '<div><b>' + esc(p.name) + '</b> <span class="sm dim">' + ago(c.created_at) + '</span><p>' + esc(c.body) + '</p></div>' + (can ? '<button class="btn ghost sm" data-act="cmtdel" data-id="' + esc(c.id) + '" aria-label="Apagar comentário">' + ic('x') + '</button>' : '') + '</div>'; }).join('') + '</div>' : '<p class="dim">Ainda sem comentários. Seja o primeiro a comentar.</p>') +
     (owner.comments_off && owner.id !== ME.id ? '<p class="sm dim" style="margin-top:14px">' + esc(owner.name) + ' desligou os comentários.</p>' : '<form id="cmform" data-id="' + esc(aid) + '" style="margin-top:16px"><label class="f" for="ct">O seu comentário</label><textarea class="in" id="ct" rows="3" maxlength="300" required placeholder="Escreva algo simpático…"></textarea><button class="btn" style="margin-top:10px;width:100%">Publicar comentário</button></form>')); }
-function toggleLike(aid){ const a = D.activities.find(x => x.id === aid), o = a && profile(a.user_id); if (o && o.likes_off && o.id !== ME.id) return; const m = {activity_id:aid,user_id:ME.id}; if (D.activity_likes.some(l => same('activity_likes', l, m))) del('activity_likes', m); else put('activity_likes', m); render(); }
+/* ---------- Notificações: gostos, comentários, novos seguidores, clubes e o que os amigos terminaram ---------- */
+const NSEEN = () => 'ld-nseen-' + (ME ? ME.id : '');
+function notifs(){ if (!ME) return []; const me = ME.id, out = [], lim = NOW() - 30 * 864e5, mine = new Map(D.activities.filter(a => a.user_id === me).map(a => [a.id, a]));
+  const add = (at, uid, text, act, id) => { const t = +new Date(at || 0); if (t && t > lim && uid !== me && profile(uid)) out.push({t, uid, text, act, id}); };
+  const bt = id => { const b = book(id) || remote[id]; return b ? '«' + b.title + '»' : 'a sua leitura'; };
+  (D.activity_likes || []).forEach(l => { const a = mine.get(l.activity_id); if (a) add(l.created_at || a.created_at, l.user_id, 'gostou de ' + (a.book_id ? bt(a.book_id) : 'uma publicação sua'), a.book_id ? 'book' : 'person', a.book_id || l.user_id); });
+  (D.activity_comments || []).forEach(c => { const a = mine.get(c.activity_id); if (a) add(c.created_at, c.user_id, 'comentou: «' + String(c.body || '').slice(0, 70) + '»', a.book_id ? 'book' : 'person', a.book_id || c.user_id); });
+  (D.follows || []).forEach(f => { if (f.followee_id === me) add(f.created_at, f.follower_id, 'começou a segui-lo', 'person', f.follower_id); });
+  const myClubs = new Set((D.club_members || []).filter(m => m.user_id === me).map(m => m.club_id));
+  (D.club_posts || []).forEach(p => { if (myClubs.has(p.club_id)) { const c = (D.clubs || []).find(x => x.id === p.club_id); add(p.created_at, p.user_id, 'escreveu no clube ' + (c ? '«' + c.name + '»' : ''), 'club', p.club_id); } });
+  const fl = new Set(following(me));
+  (D.activities || []).forEach(a => { if (fl.has(a.user_id) && (a.type === 'lido' || a.type === 'review')) add(a.created_at, a.user_id, (a.type === 'lido' ? 'terminou ' : 'escreveu sobre ') + bt(a.book_id), 'book', a.book_id); });
+  return out.sort((x, y) => y.t - x.t).slice(0, 50); }
+const unread = () => { const seen = +localStorage.getItem(NSEEN()) || 0; return notifs().filter(n => n.t > seen).length; };
+function bellBtn(){ const n = unread(); return '<button class="bell" data-act="notifs" aria-label="Notificações' + (n ? ', ' + n + ' novas' : '') + '">' + ic('bell') + (n ? '<span class="bdot">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</button>'; }
+function notifSheet(){ const seen = +localStorage.getItem(NSEEN()) || 0, L = notifs(); localStorage.setItem(NSEEN(), String(NOW()));
+  openSheet('<h2>Notificações</h2>' + (L.length ? '<div class="card list">' + L.map(n => { const p = profile(n.uid);
+    return '<button class="li nrow' + (n.t > seen ? ' new' : '') + '" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + avatar(p) + '<span style="flex:1;text-align:left"><b>' + esc(p.name) + '</b> ' + esc(n.text) + '<small class="dim" style="display:block">' + ago(new Date(n.t).toISOString()) + '</small></span></button>'; }).join('') + '</div>'
+    : '<p class="dim">Ainda não há novidades. Aqui aparecem os gostos e comentários nas suas leituras, novos seguidores, mensagens dos clubes e os livros que os amigos terminam.</p>'));
+  const b = document.querySelector('.bell .bdot'); if (b) b.remove(); }
+function toggleLike(aid){ const a = D.activities.find(x => x.id === aid), o = a && profile(a.user_id); if (o && o.likes_off && o.id !== ME.id) return; const m = {activity_id:aid,user_id:ME.id}; if (D.activity_likes.some(l => same('activity_likes', l, m))) del('activity_likes', m); else put('activity_likes', Object.assign({created_at:new Date().toISOString()}, m)); render(); }
 function after(){ checkBadges(); render(); if (openBookId) bookSheet(openBookId); if (openPersonId) personSheet(openPersonId); }
 
 /* Importa os dados da v3 (mesmo telemóvel) para a primeira conta criada. */
@@ -1549,7 +1572,7 @@ function viewInicio(){
       '<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn mark sm" data-act="progress" data-id="' + esc(b.id) + '">Marcar página</button><button class="btn ghost sm" data-act="sharebook" data-id="' + esc(b.id) + '" aria-label="Partilhar este livro">' + ic('share') + 'Partilhar</button></div></div></div>'; }).join('')
     : '<div class="rd"><div style="flex:1"><div class="dim sm">Nada em leitura</div><h3>Escolha o próximo livro</h3><p class="dim sm" style="margin:6px 0 12px">Procure um título ou veja o que os seus amigos andam a ler.</p><a class="btn mark sm" href="#explorar">Explorar livros</a></div></div>';
   const feed = feedItems().slice(0, 25);
-  return '<header class="band"><div class="wrap"><div class="top"><div class="brand">' + ic('book', 2) + 'Leitura Diária</div><span class="sp"></span><span class="mode">' + (backend.name === 'supabase' ? 'Ligado' : 'Modo local') + '</span></div>' +
+  return '<header class="band"><div class="wrap"><div class="top"><div class="brand">' + ic('book', 2) + 'Leitura Diária</div><span class="sp"></span>' + bellBtn() + '</div>' +
     '<div class="dim">' + hi + ',</div><h1 class="hello">' + esc(ME.name.split(' ')[0]) + '</h1>' +
     '<div class="now"><div class="reading' + (reading.length > 1 ? ' multi' : '') + '" id="reading">' + now + '</div><button class="ring" data-act="goal">' + ringSvg(done, ME.annual_goal || 12) + '<div><b>Desafio ' + YEAR + '</b><div class="dim sm">' + pace(ME.id) + '</div></div></button></div>' +
     '<div class="chips"><span class="chip">' + ic('flame') + plural(st, 'dia seguido', 'dias seguidos') + '</span><span class="chip">' + ic('book') + today + (isPlus(ME.id) && prefs().pday ? ' de ' + prefs().pday : '') + ' páginas hoje' + (isPlus(ME.id) && prefs().pday && today >= prefs().pday ? ' ✓' : '') + '</span><span class="chip">' + ic('check') + plural(shelfOf(ME.id).filter(s => s.status === 'lido').length, 'livro lido', 'livros lidos') + '</span></div>' + dayGoal(today) + '</div></header>' +
@@ -2082,7 +2105,7 @@ function inviteSheet(){ const n = invitesOf(ME.id).length, code = inviteCode(ME)
         '<div class="bar" style="height:6px;margin-top:10px"><i style="width:' + Math.min(100, Math.round(n / t * 100)) + '%"></i></div><div class="sm" style="margin-top:6px">' + (ok ? '<b style="color:var(--accent)">Desbloqueado</b>' : Math.min(n, t) + ' de ' + plural(t, 'amigo', 'amigos')) + '</div>' + (t === 20 && ok ? '<button class="btn sm" style="margin-top:10px" data-act="claim">Receber o meu código</button><div id="claimout" class="sm" style="margin-top:8px"></div>' : '') + '</div></div>'; }).join('') + '</div>' +
     (backend.name !== 'supabase' ? '<p class="note">Em modo local cada conta fica só no telemóvel onde foi criada, por isso os convites de amigos noutros telemóveis só contam com as contas online (Supabase) ligadas.</p>' : ''));
 }
-function inviteText(){ return 'Junta-te a mim na Leitura Diária! Organiza a estante, vê o que os amigos estão a ler e cumpre o desafio do ano. Ao criar conta usa o meu código ' + inviteCode(ME) + ' e ficamos ligados.\n\nInstala aqui: ' + SITE + '\n(no iPhone abre no Safari: ' + SITE + '/app/ )'; }
+function inviteText(){ return 'Junta-te a mim na Leitura Diária! Organiza a estante, vê o que os amigos estão a ler e cumpre o desafio do ano. Ao criar conta usa o meu código ' + inviteCode(ME) + ' e ficamos ligados.\n\nInstala aqui: ' + SITE; }
 function shareTextOut(text){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast('Convite copiado.'); } }
 function peopleHits(){ const nq = norm(String(ui.q || '').replace(/^@/, '')); if (nq.length < 2 || !ME) return '';
   const ppl = D.profiles.filter(p => p.id !== ME.id && (norm(p.name).includes(nq) || norm(p.handle || '').includes(nq.replace(/ /g, '')) || (p.handle || '').includes(handleClean(String(ui.q || '').replace(/^@/, ''))))).slice(0, 6);
@@ -2568,6 +2591,7 @@ document.addEventListener('click', async e => {
     case 'close': closeSheet(); break;
     case 'book': { const b = book(id) || remote[id]; if (b) bookSheet(id); break; }
     case 'person': personSheet(id); break;
+    case 'notifs': notifSheet(); break;
     case 'progress': progressSheet(id); break;
     case 'setshelf': { const b = remote[id] && !book(id) ? ensureBook(remote[id]) : book(id); if (!b) break; if (v === 'lido' && $('#pform') && $('#pform').dataset.close) closeSheet(); setShelf(b.id, v); break; }
     case 'rate': { $('#rv').value = v; document.querySelectorAll('.starin button').forEach((b, i) => { b.classList.toggle('on', i < +v); b.setAttribute('aria-checked', String(i + 1 === +v)); }); break; }
@@ -2608,7 +2632,7 @@ document.addEventListener('click', async e => {
       clubPost(id, 'Novo livro do clube: «' + b0.title + '»' + (b0.author ? ', de ' + b0.author : '') + '. Boas leituras!'); saveDevice(); clubSheet(id, true); render(); toast('«' + b0.title + '» é o novo livro do clube.'); break; }
     case 'spoilshow': { el.hidden = true; if (el.nextElementSibling) el.nextElementSibling.hidden = false; break; }
     case 'joinclub': joinClubSheet(); break;
-    case 'clubinvite': { const c = D.clubs.find(x => x.id === id); if (c) { const b = book(c.book_id); shareOut('Entra no meu clube de leitura «' + c.name + '»' + (b ? ', a ler ' + b.title : '') + ', na Leitura Diária. Código do clube: ' + c.code + '\n\nInstala a app aqui: ' + SITE + '\n(no iPhone abre no Safari: ' + SITE + '/app/ )', 'Convite copiado. Cole onde quiser enviar.'); } break; }
+    case 'clubinvite': { const c = D.clubs.find(x => x.id === id); if (c) { const b = book(c.book_id); shareOut('Entra no meu clube de leitura «' + c.name + '»' + (b ? ', a ler ' + b.title : '') + ', na Leitura Diária. Código do clube: ' + c.code + '\n\nInstala a app aqui: ' + SITE, 'Convite copiado. Cole onde quiser enviar.'); } break; }
     case 'leaveclub': { const c = D.clubs.find(x => x.id === id); if (!c) break; if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Toque de novo para confirmar'; break; }
       if (c.owner_id === ME.id) { del('clubs', {id}); D.club_members = D.club_members.filter(m => m.club_id !== id); D.club_posts = D.club_posts.filter(p => p.club_id !== id); } else { del('club_members', {club_id:id, user_id:ME.id}); D.clubs = D.clubs.filter(x => x.id !== id); }
       saveDevice(); closeSheet(); render(); toast(c.owner_id === ME.id ? 'Clube apagado.' : 'Saiu do clube.'); break; }
