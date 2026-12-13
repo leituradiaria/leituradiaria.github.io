@@ -1605,12 +1605,12 @@ function fxRun(keep){ if (keep) return; fxLib().then(ok => { if (!ok) return; re
     const app = $('#app'); if (!app) return;
     // topo do ecrã: entra suave ao abrir o ecrã (nada ligado à rolagem)
     const band = app.querySelector('.band .wrap'); if (band) gsap.from(band.children, {opacity:0, y:14, duration:.5, stagger:.06, ease:'power2.out', clearProps:'opacity,transform'});
-    // secções e cartões: aparecem em cascata ao chegar ao ecrã, uma só vez (ao voltar para cima já estão no sítio)
-    ScrollTrigger.batch(app.querySelectorAll('.sec, .card, .kpi'), {start:'top 92%', once:true, interval:.08, batchMax:6,
-      onEnter: els => gsap.from(els, {opacity:0, y:22, duration:.55, stagger:.07, ease:'power2.out', overwrite:true, clearProps:'opacity,transform'})});
-    // capas: sobem e endireitam-se uma a uma ao aparecer
-    ScrollTrigger.batch([...app.querySelectorAll('.bk, .cover')].filter(e => e.classList.contains('bk') || !e.closest('.bk')), {start:'top 95%', once:true, interval:.06, batchMax:9,
-      onEnter: els => gsap.from(els, {opacity:0, y:26, scale:.94, rotate:-1.5, duration:.6, stagger:.05, ease:'back.out(1.4)', overwrite:true, clearProps:'opacity,transform'})});
+    // secções e cartões: só os que estão no ecrã ao abrir entram em cascata; ao rolar, o resto já está no sítio (sem efeito a meio da rolagem)
+    const vis = [...app.querySelectorAll('.sec, .card, .kpi')].filter(e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
+    if (vis.length) gsap.from(vis, {opacity:0, y:22, duration:.55, stagger:.07, ease:'power2.out', clearProps:'opacity,transform'});
+    // capas: só as que estão no ecrã ao abrir sobem uma a uma; ao rolar já estão no sítio
+    const cv = [...app.querySelectorAll('.bk, .cover')].filter(e => (e.classList.contains('bk') || !e.closest('.bk')) && (r => r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0)(e.getBoundingClientRect()));
+    if (cv.length) gsap.from(cv, {opacity:0, y:26, scale:.94, rotate:-1.5, duration:.6, stagger:.05, ease:'back.out(1.4)', clearProps:'opacity,transform'});
   });
   setTimeout(() => ScrollTrigger.refresh(), 600); }); }); }
 function coverFound(b, url){ b.cover_url = url; b.autoCover = true; b.cv = 2; b.noCover = false; CC[ccKey(b)] = url; ccSave(); warm(url); if (book(b.id)) saveDevice();
