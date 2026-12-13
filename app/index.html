@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="110">
+<meta name="ld-web" content="111">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1568,7 +1568,7 @@ let CC = {}; try { CC = JSON.parse(localStorage.getItem(CC_KEY) || '{}'); } catc
 var coverSb = null;
 function loadSharedCovers(){ const last = +localStorage.getItem('ld-covers-at') || 0; if (!coverSb || Date.now() - last < 2 * 3600e3) { warmVisible(); return; }
   coverSb.from('covers').select('k,url').order('at', {ascending:false}).limit(10000).then(({data}) => { if (!data) return; data.forEach(r => { if (!CC[r.k]) CC[r.k] = r.url; }); ccSave(); localStorage.setItem('ld-covers-at', String(Date.now())); fillCovers(); warmVisible(); }, () => {}); }
-function shareCover(b, url){ if (coverSb && ME && url) coverSb.from('covers').upsert({k:ccKey(b), url, at:new Date().toISOString()}).then(() => {}, () => {}); }
+function shareCover(b, url){} // as capas partilhadas só são gravadas pelo servidor (função capas), para ninguém poder trocar capas dos outros
 // Pré-carrega as imagens: quando a capa aparece no ecrã, já está no cache do telemóvel.
 const warmed = new Set(); function warm(u){ if (!u || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
 function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.querySelector('img')) return; const b = book(el.dataset.cb) || remote[el.dataset.cb]; if (b && !b.cover_url && CC[ccKey(b)]) el.outerHTML = cover(b, el.getAttribute('style')); }); }
@@ -1579,6 +1579,40 @@ function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(
 /* Servidor de capas (função "capas" no Supabase): procura em 7 fontes ao mesmo tempo e guarda o resultado para todos.
    A app pede-lhe as capas em lotes; o que o servidor não encontrar, a app ainda tenta sozinha. */
 const CAPAS_FN = 'https://cyoykjtcjsokubqpqyow.supabase.co/functions/v1/capas'; const srvQ = []; let srvT = 0, srvRun = 0;
+/* Páginas e sinopse em falta (função "dados" no Supabase: Bertrand, Wook, Google Books, Open Library e Apple Books ao mesmo tempo).
+   Os livros da Apple Books não trazem o número de páginas, o que desacertava o resumo do ano; isto completa-os e guarda para todos. */
+const DADOS_FN = 'https://cyoykjtcjsokubqpqyow.supabase.co/functions/v1/dados'; const dfTried = new Set(); let dfBusy = false;
+const needsData = b => b && b.title && (!(b.pages > 0) || (b.description || '').length < 80) && !dfTried.has(b.id) && Date.now() - (b.dfAt || 0) > 864e5;
+async function fillData(list){ list = list.filter(needsData); if (!list.length || dfBusy) return; dfBusy = true; let changed = false;
+  try { for (let i = 0; i < list.length; i += 30) { const part = list.slice(i, i + 30); part.forEach(b => dfTried.add(b.id));
+    const j = await withTimeout(fetch(DADOS_FN, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({books:part.map(b => ({k:ccKey(b), t:b.title, a:b.author, isbn:b.isbn || ''}))})}).then(r => r.json()), 60000);
+    part.forEach(b => { const d = ((j && j.data) || {})[ccKey(b)]; if (!d) return; const up = {dfAt:Date.now()};
+      if (!(b.pages > 0) && d.pages > 0) up.pages = d.pages; if (d.desc && d.desc.length > (b.description || '').length + 40 && (b.description || '').length < 600) { up.description = d.desc; up.synFetched = 2; }
+      if (!b.cover_url && d.cover) up.cover_url = d.cover;
+      Object.assign(b, up); if (book(b.id) && (up.pages || up.description)) { put('books', Object.assign({}, book(b.id), up)); changed = true; } }); } }
+  catch (e) {} finally { dfBusy = false; }
+  if (changed) { saveDevice(); if (!sheetOpen() && ['numeros','estante','livro','inicio'].includes(route)) render(); } }
+function fillMine(){ if (!ME) return; fillData(shelfOf(ME.id).map(s => book(s.book_id)).filter(Boolean)); }
+/* ---------- Animações de entrada (GSAP + ScrollTrigger) ----------
+   Feito com as skills oficiais da GSAP: as secções e as capas aparecem ao descer, os números contam até ao valor,
+   o topo do ecrã afasta-se devagar ao rolar. Quem pediu menos movimento no telemóvel não vê nada disto. */
+// estado guardado em window: o primeiro desenho do ecrã acontece antes de o script chegar aqui
+function fxLib(){ if (window.__fxLoad) return window.__fxLoad; const add = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  return window.__fxLoad = add('vendor/gsap.min.js').then(() => add('vendor/ScrollTrigger.min.js')).then(() => { gsap.registerPlugin(ScrollTrigger); return true; }).catch(() => false); }
+function fxRun(keep){ if (keep) return; fxLib().then(ok => { if (!ok) return; requestAnimationFrame(() => {
+  ScrollTrigger.getAll().forEach(t => t.kill()); gsap.killTweensOf('#app *');
+  const mm = gsap.matchMedia(); mm.add('(prefers-reduced-motion: no-preference)', () => {
+    const app = $('#app'); if (!app) return;
+    // topo do ecrã: entra suave ao abrir o ecrã (nada ligado à rolagem)
+    const band = app.querySelector('.band .wrap'); if (band) gsap.from(band.children, {opacity:0, y:14, duration:.5, stagger:.06, ease:'power2.out', clearProps:'opacity,transform'});
+    // secções e cartões: só os que estão no ecrã ao abrir entram em cascata; ao rolar, o resto já está no sítio (sem efeito a meio da rolagem)
+    const vis = [...app.querySelectorAll('.sec, .card, .kpi')].filter(e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
+    if (vis.length) gsap.from(vis, {opacity:0, y:22, duration:.55, stagger:.07, ease:'power2.out', clearProps:'opacity,transform'});
+    // capas: só as que estão no ecrã ao abrir sobem uma a uma; ao rolar já estão no sítio
+    const cv = [...app.querySelectorAll('.bk, .cover')].filter(e => (e.classList.contains('bk') || !e.closest('.bk')) && (r => r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0)(e.getBoundingClientRect()));
+    if (cv.length) gsap.from(cv, {opacity:0, y:26, scale:.94, rotate:-1.5, duration:.6, stagger:.05, ease:'back.out(1.4)', clearProps:'opacity,transform'});
+  });
+  setTimeout(() => ScrollTrigger.refresh(), 600); }); }); }
 function coverFound(b, url){ b.cover_url = url; b.autoCover = true; b.cv = 2; b.noCover = false; CC[ccKey(b)] = url; ccSave(); warm(url); if (book(b.id)) saveDevice();
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); }); }
 function srvFlush(){ if (!srvQ.length) return; if (srvRun >= 2) { srvT = setTimeout(srvFlush, 400); return; }
@@ -1809,7 +1843,7 @@ function viewNumeros(){
     '<div class="dim">Em ' + y + '</div><div class="row" style="align-items:flex-end;gap:14px;flex-wrap:wrap"><span class="big">' + S.lidos.length + '</span><span style="padding-bottom:8px;font-family:var(--serif);font-size:20px">' + (S.lidos.length === 1 ? 'livro lido' : 'livros lidos') + (y === YEAR ? ' de ' + (ME.annual_goal || 12) : '') + '</span></div>' +
     '<div class="kpis"><div class="kpi"><b>' + S.pages.toLocaleString('pt-PT') + '</b><span>páginas</span></div><div class="kpi"><b>' + (S.avg ? S.avg.toFixed(1) + '★' : '—') + '</b><span>nota média</span></div><div class="kpi"><b>' + esc(fav) + '</b><span>género favorito</span></div><div class="kpi"><b>' + bestStreak(ME.id) + '</b><span>dias seguidos (recorde)</span></div></div>' +
     '<button class="btn gold sm" style="margin-top:18px;margin-right:8px" data-act="retro" data-v="' + y + '">' + ic('spark') + 'Ver a minha retrospetiva</button>' + (report ? '<button class="btn mark sm" style="margin-top:18px" data-act="copy" data-v="' + esc(report) + '">Copiar resumo do ano</button>' : '') + (false ? ' <button class="btn line sm" style="margin-top:18px;color:var(--ink)" data-act="pdf" data-v="' + y + '">' + ic('pdf') + 'Exportar PDF</button>' : '') + '</div></header>' +
-    '<div class="wrap">' + advStats() + challengesSec(y) + '<section class="sec card pad"><header><h2>Páginas por mês</h2><span class="dim sm">' + (S.pages ? 'melhor mês: ' + MONTHS_L[S.topMonth] : 'sem registos') + '</span></header>' +
+    '<div class="wrap">' + (() => { const sem = S.lidos.filter(x => !(x.b.pages > 0)); return sem.length ? '<div class="card pad row" style="margin-top:14px;gap:12px"><div style="flex:1"><b>' + plural(sem.length, 'livro', 'livros') + ' sem número de páginas</b><div class="sm dim">' + (dfBusy ? 'A procurar nas livrarias…' : 'Não entram nas páginas lidas até saber quantas têm.') + '</div></div><button class="btn mark sm" data-act="nopages" data-v="' + y + '">Completar</button></div>' : ''; })() + advStats() + challengesSec(y) + '<section class="sec card pad"><header><h2>Páginas por mês</h2><span class="dim sm">' + (S.pages ? 'melhor mês: ' + MONTHS_L[S.topMonth] : 'sem registos') + '</span></header>' +
     '<div class="cols" role="img" aria-label="Páginas lidas por mês em ' + y + '">' + S.months.map((v, i) => '<div class="col' + (y === YEAR && i === cm ? ' cur' : '') + (S.pages && i === S.topMonth ? ' top' : '') + '"><em>' + (v || '') + '</em><i style="height:' + Math.round(v / mx * 100) + '%;--d:' + i + '"></i></div>').join('') + '</div>' +
     '<div class="mlab">' + MONTHS.map(m => '<span>' + m + '</span>').join('') + '</div></section>' +
     '<div class="two sec"><section class="card pad"><header><h3>Géneros</h3></header>' + (S.genres.length ? donut(S.genres.slice(0, 6)) : '<p class="dim sm">Termine um livro para ver os seus géneros.</p>') + '</section>' +
@@ -2087,8 +2121,8 @@ async function fallbackLoad(g, st, quiet){
    e daí em diante vem do Supabase, que responde depressa mesmo quando a Open Library está lenta ou em baixo. */
 const CAT_REST = 'https://cyoykjtcjsokubqpqyow.supabase.co/rest/v1/cat_cache', catHdr = {apikey:SUPABASE_ANON_KEY, Authorization:'Bearer ' + SUPABASE_ANON_KEY};
 async function catCacheGet(k){ try { const r = await withTimeout(fetch(CAT_REST + '?select=docs,n&k=eq.' + encodeURIComponent(k), {headers:catHdr}), 5000); if (!r.ok) return null; const a = await r.json(); return a && a[0] ? {docs:a[0].docs, numFound:a[0].n} : null; } catch (e) { return null; } }
-function catCachePut(k, j){ try { const slim = (j.docs || []).map(d => ({key:d.key, title:d.title, author_name:d.author_name, language:d.language, cover_i:d.cover_i, first_publish_year:d.first_publish_year, number_of_pages_median:d.number_of_pages_median, subject:(d.subject || []).slice(0, 40), editions:{docs:(((d.editions || {}).docs) || []).slice(0, 1).map(e => ({title:e.title, cover_i:e.cover_i, language:e.language, key:e.key}))}}));
-  fetch(CAT_REST, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal'}, catHdr), body:JSON.stringify({k, docs:slim, n:j.numFound || 0, at:new Date().toISOString()})}).catch(() => {}); } catch (e) {} }
+// página que ainda não está na cópia: o nosso servidor vai buscá-la à Open Library e guarda-a (só ele pode escrever na cópia)
+async function catFetch(k, q, page){ try { const r = await withTimeout(fetch('https://cyoykjtcjsokubqpqyow.supabase.co/functions/v1/catalogo', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({k, q, page})}), 20000); if (!r.ok) return null; const j = await r.json(); return j && Array.isArray(j.docs) ? j : null; } catch (e) { return null; } }
 async function catLoad(g, quiet){ try { return await catLoad1(g, quiet); } catch (e) { const st = catState[g]; if (st) { st.busy = false; st.err = true; st.auto = 0; } if (route === 'explorar' && ui.genre === g && !ui.results && !sheetOpen()) render(); } }
 async function catLoad1(g, quiet){
   const st = catState[g] = catState[g] || {items:[], page:0, total:0, busy:false, done:false, err:false};
@@ -2106,7 +2140,7 @@ async function catLoad1(g, quiet){
     const ck = g + '|' + ph + '|' + (ph === 'ano' ? st.year : ph === 'dec' ? st.dec : '') + '|' + (st.page + 1);
     let j = await catCacheGet(ck); // primeiro a cópia guardada no nosso servidor (rápida e sempre disponível)
     if (!j) { if (Date.now() - olDownAt < 90e3) throw 'skip'; // a Open Library falhou há pouco: vai direto à reserva
-      j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 9000); catCachePut(ck, j); }
+      j = await catFetch(ck, q, st.page + 1) || await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 9000); }
     const docs = j.docs || []; st.page++; st.olFail = 0; olOk = true;
     const have = new Set(st.items.map(b => b.id)), haveT = new Set(st.items.map(b => normT(b.title)));
     docs.forEach(d => { const b = olBook(d, g); if (!b || have.has(b.id) || haveT.has(normT(b.title))) return; have.add(b.id); haveT.add(normT(b.title)); if (ph === 'ano') b.year = st.year; else { b.old = true; b.sep = ph === 'dec' ? (st.dec >= 2000 ? 'Anos ' + st.dec : 'Anos ' + String(st.dec).slice(2)) : 'Mais lidos de sempre'; } remote[b.id] = remote[b.id] || b; st.items.push(b); });
@@ -2283,9 +2317,11 @@ function applyInvite(code){ code = String(code || '').toUpperCase().replace(/[^A
   if (!inv) { setTimeout(() => toast('Código de convite não encontrado. Pode seguir o amigo mais tarde em Explorar.'), 700); return; }
   put('follows', {follower_id:ME.id, followee_id:inv.id, created_at:iso(NOW())}); setTimeout(() => toast('Entrou com o convite de ' + inv.name.split(' ')[0] + ' e já segue ' + inv.name.split(' ')[0] + '.'), 700); }
 const TIERS = [[10,'Um mês de Plus grátis','30 dias de Plus: identidade literária, retrospetiva completa, mapa de leitura e mais']];
-function inviteSheet(){ const n = invitesOf(ME.id).length, code = inviteCode(ME);
-  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que instalar a app e criar conta com o seu código conta para as recompensas. Com 10 amigos ganha um mês de Plus grátis.</p>' +
-    '<div class="code"><span class="sm dim">O seu código</span><b>' + esc(code) + '</b><span class="sm dim">' + plural(n, 'amigo convidado', 'amigos convidados') + '</span></div>' +
+function inviteSheet(fresh){ const online = backend.name === 'supabase' && coverSb, n = online && ui.invN != null ? ui.invN : invitesOf(ME.id).length, pend = online ? ui.invP || 0 : 0, code = inviteCode(ME);
+  // no servidor só contam amigos reais (email confirmado, 3 livros na estante e leitura em 2 dias); pergunta-lhe a contagem certa
+  if (online && !fresh) Promise.all([coverSb.rpc('invite_count', {uid:ME.id}), coverSb.rpc('invite_pending', {uid:ME.id})]).then(([a, b]) => { if (a.error) return; ui.invN = a.data || 0; ui.invP = (b && b.data) || 0; if ($('#sheet.on .code')) inviteSheet(true); }, () => {});
+  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que criar conta com o seu código conta para as recompensas quando confirmar o email, juntar 3 livros à estante e registar leitura em 2 dias diferentes. Com 10 amigos ganha um mês de Plus grátis.</p>' +
+    '<div class="code"><span class="sm dim">O seu código</span><b>' + esc(code) + '</b><span class="sm dim">' + plural(n, 'amigo convidado', 'amigos convidados') + (pend > 0 ? ' · ' + pend + ' a começar' : '') + '</span></div>' +
     '<button class="btn" style="width:100%" data-act="invitego">' + ic('share') + 'Enviar convite</button>' +
     '<h3 style="margin-top:24px">Prémio</h3><div class="tiers">' + TIERS.map(([t, name, rw]) => { const ok = n >= t;
       return '<div class="card tier' + (ok ? ' on' : '') + '"><span class="medal">' + ic(ok ? 'trophy' : 'people') + '</span><div style="flex:1;min-width:0"><b>' + esc(name) + '</b><div class="sm dim">' + esc(rw) + '</div>' +
@@ -2647,7 +2683,7 @@ function render(){ if ($('#sheet.on .setsheet')) setTimeout(settingsSheet, 0);
   nav.innerHTML = TABS.map(([k, l, i]) => '<a href="#' + k + '"' + (route === k ? ' aria-current="page"' : '') + '>' + ic(i) + l + '</a>').join('');
   const y = scrollY, keep = app.dataset.route === route;
   app.innerHTML = '<main>' + ({inicio:viewInicio, explorar:viewExplorar, estante:viewEstante, numeros:viewNumeros, perfil:viewPerfil}[route] || viewInicio)() + '</main>';
-  app.dataset.route = route; if (keep) scrollTo(0, y); else scrollTo(0, 0);
+  app.dataset.route = route; if (keep) scrollTo(0, y); else scrollTo(0, 0); fxRun(keep);
   if (keep) app.querySelectorAll('.screen').forEach(s => s.style.animation = 'none'); app.classList.toggle('still', keep);
 }
 function go(){ const h = location.hash.slice(1); route = TABS.some(t => t[0] === h) ? h : 'inicio'; closeSheet(); render(); }
@@ -2829,6 +2865,8 @@ document.addEventListener('click', async e => {
     case 'idsave': if (idq) idSave(); break;
     case 'tint': if (needPlus()) break; prefs().tint = v; saveDevice(); applyLook(); render(); if ($('#plusp')) plusSheet(); toast('Cor da app: ' + ({'':'Âmbar',esmeralda:'Esmeralda',rubi:'Rubi',lavanda:'Lavanda',oceano:'Oceano'}[v] || 'Âmbar') + '. Veja os botões, a barra de baixo e os gráficos.'); break;
     case 'retro': openRetro(+v || ui.year); break;
+    case 'nopages': { const sem = yearStats(ME.id, +v || ui.year).lidos.filter(x => !(x.b.pages > 0)).map(x => x.b);
+      openSheet('<h2>Quantas páginas tem?</h2><p class="dim">Não encontrámos o número de páginas destes livros. Escreva-o para o resumo do ano ficar certo.</p><form id="npform">' + sem.map(b => '<label class="f" for="np-' + esc(b.id) + '">' + esc(b.title) + ' <span class="dim">· ' + esc(b.author || '') + '</span></label><input class="in" id="np-' + esc(b.id) + '" data-id="' + esc(b.id) + '" type="number" inputmode="numeric" min="1" max="20000" placeholder="Páginas">').join('') + '<button class="btn gold" style="margin-top:16px;width:100%">Guardar</button></form>'); break; }
     case 'retronext': retroGo(1); break;
     case 'retroprev': retroGo(-1); break;
     case 'retroclose': closeRetro(); break;
@@ -2924,6 +2962,7 @@ addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
   if (f.id === 'sform') { ui.q = $('#q').value; ui.genre = ''; runSearch(); }
+  if (f.id === 'npform') { f.querySelectorAll('input[data-id]').forEach(i => { const n = +i.value; if (n > 0) { setPagesTotal(i.dataset.id, n); const b = book(i.dataset.id); if (b && !(b.origPages > 0)) put('books', Object.assign({}, b, {pages:b.pages})); } }); closeSheet(); render(); toast('Páginas guardadas.'); return; }
   if (f.id === 'pform') { const id = f.dataset.id, close = f.dataset.close, pt = +(($('#pt') || {}).value || 0); if (pt > 0 && book(id) && pt !== book(id).pages) setPagesTotal(id, pt); if (close) closeSheet(); setProgress(id, +$('#pg').value || 0); }
   if (f.id === 'qform') { const body = $('#qb').value.trim(); if (!body) return; if (needPlus(PLUS_WHY.quotes)) return; put('quotes', {id:uuid(), user_id:ME.id, book_id:f.dataset.id, body:body.slice(0, 1000), page:+$('#qp').value || null, created_at:new Date().toISOString()}); toast('Citação guardada.'); bookSheet(f.dataset.id); return; }
   if (f.id === 'cform') { const name = $('#cn').value.trim(); if (!name) return; try { const c = await clubCreate(name, $('#cb').value || null); render(); clubSheet(c.id, true); toast('Clube criado. Convide os amigos com o código ' + c.code + '.'); } catch (err) { toast(clubErr(err)); } return; }
@@ -3008,7 +3047,7 @@ window.__ldCallback = () => {}; window.__ldRefresh = () => render(); window.__ld
   if (backend === Local) await Local.init();
   if (DEMO_MODE && !ME) { try { await Local.signIn(DEMO.email, DEMO.pass); route = 'inicio'; setTimeout(() => toast('Conta de demonstração: nada do que fizer aqui fica guardado.'), 800); } catch (e) {} }
   if (ME) { importLegacy(); syncBadgesSilently(); }
-  go(); setTimeout(checkReminder, 1500); setTimeout(afterLoginLinks, 1200); // ficheiro partilhado com a app fechada
+  go(); setTimeout(checkReminder, 1500); setTimeout(afterLoginLinks, 1200); setTimeout(fillMine, 4000); setInterval(fillMine, 10 * 60e3); // ficheiro partilhado com a app fechada
   if (backend.name === 'supabase') { try { const p = A && A.pendingAuth ? A.pendingAuth() : ''; if (p) window.__ldAuth(p); } catch (e) {}
     if (!A && ME && /[?&]code=/.test(location.search)) { history.replaceState(null, '', location.pathname + location.hash); askBirthIfMissing(); } }
 })();
