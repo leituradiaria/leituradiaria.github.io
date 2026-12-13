@@ -1568,7 +1568,7 @@ let CC = {}; try { CC = JSON.parse(localStorage.getItem(CC_KEY) || '{}'); } catc
 var coverSb = null;
 function loadSharedCovers(){ const last = +localStorage.getItem('ld-covers-at') || 0; if (!coverSb || Date.now() - last < 2 * 3600e3) { warmVisible(); return; }
   coverSb.from('covers').select('k,url').order('at', {ascending:false}).limit(10000).then(({data}) => { if (!data) return; data.forEach(r => { if (!CC[r.k]) CC[r.k] = r.url; }); ccSave(); localStorage.setItem('ld-covers-at', String(Date.now())); fillCovers(); warmVisible(); }, () => {}); }
-function shareCover(b, url){ if (coverSb && ME && url) coverSb.from('covers').upsert({k:ccKey(b), url, at:new Date().toISOString()}).then(() => {}, () => {}); }
+function shareCover(b, url){} // as capas partilhadas só são gravadas pelo servidor (função capas), para ninguém poder trocar capas dos outros
 // Pré-carrega as imagens: quando a capa aparece no ecrã, já está no cache do telemóvel.
 const warmed = new Set(); function warm(u){ if (!u || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
 function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.querySelector('img')) return; const b = book(el.dataset.cb) || remote[el.dataset.cb]; if (b && !b.cover_url && CC[ccKey(b)]) el.outerHTML = cover(b, el.getAttribute('style')); }); }
@@ -1603,15 +1603,8 @@ function fxRun(keep){ if (!FX || keep) return; fxLib().then(ok => { if (!ok) ret
   ScrollTrigger.getAll().forEach(t => t.kill()); gsap.killTweensOf('#app *');
   const mm = gsap.matchMedia(); mm.add('(prefers-reduced-motion: no-preference)', () => {
     const app = $('#app'); if (!app) return;
-    // topo do ecrã: entra suave e, ao rolar, afasta-se devagar (efeito de profundidade)
-    const band = app.querySelector('.band .wrap'); if (band) { gsap.from(band.children, {opacity:0, y:14, duration:.5, stagger:.06, ease:'power2.out', clearProps:'opacity,transform'});
-      gsap.to(band, {yPercent:18, opacity:.35, ease:'none', scrollTrigger:{trigger:band.closest('.band'), start:'top top', end:'bottom top', scrub:.4}}); }
-    // secções e cartões: aparecem ao chegar ao ecrã, em cascata
-    ScrollTrigger.batch(app.querySelectorAll('.sec, .card, .kpi'), {start:'top 92%', once:true, interval:.08, batchMax:6,
-      onEnter: els => gsap.from(els, {opacity:0, y:22, duration:.55, stagger:.07, ease:'power2.out', overwrite:true, clearProps:'opacity,transform'})});
-    // capas: sobem e endireitam-se uma a uma ao aparecer
-    ScrollTrigger.batch([...app.querySelectorAll('.bk, .cover')].filter(e => e.classList.contains('bk') || !e.closest('.bk')), {start:'top 95%', once:true, interval:.06, batchMax:9,
-      onEnter: els => gsap.from(els, {opacity:0, y:26, scale:.94, rotate:-1.5, duration:.6, stagger:.05, ease:'back.out(1.4)', overwrite:true, clearProps:'opacity,transform'})});
+    // topo do ecrã: entra suave (só ao abrir o ecrã, sem efeitos ligados à rolagem)
+    const band = app.querySelector('.band .wrap'); if (band) gsap.from(band.children, {opacity:0, y:14, duration:.5, stagger:.06, ease:'power2.out', clearProps:'opacity,transform'});
     // números grandes: contam do zero até ao valor quando aparecem
     app.querySelectorAll('.kpi b, .big, .cstat b').forEach(el => { const txt = el.textContent.trim(), n = parseInt(txt.replace(/\D/g, ''), 10); if (!/^[\d .]+$/.test(txt) || !(n > 0)) return;
       const o = {v:0}; gsap.to(o, {v:n, duration:1.1, ease:'power2.out', scrollTrigger:{trigger:el, start:'top 95%', once:true}, onUpdate:() => { el.textContent = Math.round(o.v).toLocaleString('pt-PT'); }, onComplete:() => { el.textContent = txt; }}); });
@@ -2125,8 +2118,8 @@ async function fallbackLoad(g, st, quiet){
    e daí em diante vem do Supabase, que responde depressa mesmo quando a Open Library está lenta ou em baixo. */
 const CAT_REST = 'https://cyoykjtcjsokubqpqyow.supabase.co/rest/v1/cat_cache', catHdr = {apikey:SUPABASE_ANON_KEY, Authorization:'Bearer ' + SUPABASE_ANON_KEY};
 async function catCacheGet(k){ try { const r = await withTimeout(fetch(CAT_REST + '?select=docs,n&k=eq.' + encodeURIComponent(k), {headers:catHdr}), 5000); if (!r.ok) return null; const a = await r.json(); return a && a[0] ? {docs:a[0].docs, numFound:a[0].n} : null; } catch (e) { return null; } }
-function catCachePut(k, j){ try { const slim = (j.docs || []).map(d => ({key:d.key, title:d.title, author_name:d.author_name, language:d.language, cover_i:d.cover_i, first_publish_year:d.first_publish_year, number_of_pages_median:d.number_of_pages_median, subject:(d.subject || []).slice(0, 40), editions:{docs:(((d.editions || {}).docs) || []).slice(0, 1).map(e => ({title:e.title, cover_i:e.cover_i, language:e.language, key:e.key}))}}));
-  fetch(CAT_REST, {method:'POST', headers:Object.assign({'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal'}, catHdr), body:JSON.stringify({k, docs:slim, n:j.numFound || 0, at:new Date().toISOString()})}).catch(() => {}); } catch (e) {} }
+// página que ainda não está na cópia: o nosso servidor vai buscá-la à Open Library e guarda-a (só ele pode escrever na cópia)
+async function catFetch(k, q, page){ try { const r = await withTimeout(fetch('https://cyoykjtcjsokubqpqyow.supabase.co/functions/v1/catalogo', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({k, q, page})}), 20000); if (!r.ok) return null; const j = await r.json(); return j && Array.isArray(j.docs) ? j : null; } catch (e) { return null; } }
 async function catLoad(g, quiet){ try { return await catLoad1(g, quiet); } catch (e) { const st = catState[g]; if (st) { st.busy = false; st.err = true; st.auto = 0; } if (route === 'explorar' && ui.genre === g && !ui.results && !sheetOpen()) render(); } }
 async function catLoad1(g, quiet){
   const st = catState[g] = catState[g] || {items:[], page:0, total:0, busy:false, done:false, err:false};
@@ -2144,7 +2137,7 @@ async function catLoad1(g, quiet){
     const ck = g + '|' + ph + '|' + (ph === 'ano' ? st.year : ph === 'dec' ? st.dec : '') + '|' + (st.page + 1);
     let j = await catCacheGet(ck); // primeiro a cópia guardada no nosso servidor (rápida e sempre disponível)
     if (!j) { if (Date.now() - olDownAt < 90e3) throw 'skip'; // a Open Library falhou há pouco: vai direto à reserva
-      j = await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 9000); catCachePut(ck, j); }
+      j = await catFetch(ck, q, st.page + 1) || await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 9000); }
     const docs = j.docs || []; st.page++; st.olFail = 0; olOk = true;
     const have = new Set(st.items.map(b => b.id)), haveT = new Set(st.items.map(b => normT(b.title)));
     docs.forEach(d => { const b = olBook(d, g); if (!b || have.has(b.id) || haveT.has(normT(b.title))) return; have.add(b.id); haveT.add(normT(b.title)); if (ph === 'ano') b.year = st.year; else { b.old = true; b.sep = ph === 'dec' ? (st.dec >= 2000 ? 'Anos ' + st.dec : 'Anos ' + String(st.dec).slice(2)) : 'Mais lidos de sempre'; } remote[b.id] = remote[b.id] || b; st.items.push(b); });
