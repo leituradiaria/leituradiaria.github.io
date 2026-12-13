@@ -2317,9 +2317,11 @@ function applyInvite(code){ code = String(code || '').toUpperCase().replace(/[^A
   if (!inv) { setTimeout(() => toast('Código de convite não encontrado. Pode seguir o amigo mais tarde em Explorar.'), 700); return; }
   put('follows', {follower_id:ME.id, followee_id:inv.id, created_at:iso(NOW())}); setTimeout(() => toast('Entrou com o convite de ' + inv.name.split(' ')[0] + ' e já segue ' + inv.name.split(' ')[0] + '.'), 700); }
 const TIERS = [[10,'Um mês de Plus grátis','30 dias de Plus: identidade literária, retrospetiva completa, mapa de leitura e mais']];
-function inviteSheet(){ const n = invitesOf(ME.id).length, code = inviteCode(ME);
-  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que instalar a app e criar conta com o seu código conta para as recompensas. Com 10 amigos ganha um mês de Plus grátis.</p>' +
-    '<div class="code"><span class="sm dim">O seu código</span><b>' + esc(code) + '</b><span class="sm dim">' + plural(n, 'amigo convidado', 'amigos convidados') + '</span></div>' +
+function inviteSheet(fresh){ const online = backend.name === 'supabase' && coverSb, n = online && ui.invN != null ? ui.invN : invitesOf(ME.id).length, pend = online ? ui.invP || 0 : 0, code = inviteCode(ME);
+  // no servidor só contam amigos reais (email confirmado, 3 livros na estante e leitura em 2 dias); pergunta-lhe a contagem certa
+  if (online && !fresh) Promise.all([coverSb.rpc('invite_count', {uid:ME.id}), coverSb.rpc('invite_pending', {uid:ME.id})]).then(([a, b]) => { if (a.error) return; ui.invN = a.data || 0; ui.invP = (b && b.data) || 0; if ($('#sheet.on .code')) inviteSheet(true); }, () => {});
+  openSheet('<h2>Convide e ganhe</h2><p class="dim" style="margin:4px 0 0">Cada amigo que criar conta com o seu código conta para as recompensas quando confirmar o email, juntar 3 livros à estante e registar leitura em 2 dias diferentes. Com 10 amigos ganha um mês de Plus grátis.</p>' +
+    '<div class="code"><span class="sm dim">O seu código</span><b>' + esc(code) + '</b><span class="sm dim">' + plural(n, 'amigo convidado', 'amigos convidados') + (pend > 0 ? ' · ' + pend + ' a começar' : '') + '</span></div>' +
     '<button class="btn" style="width:100%" data-act="invitego">' + ic('share') + 'Enviar convite</button>' +
     '<h3 style="margin-top:24px">Prémio</h3><div class="tiers">' + TIERS.map(([t, name, rw]) => { const ok = n >= t;
       return '<div class="card tier' + (ok ? ' on' : '') + '"><span class="medal">' + ic(ok ? 'trophy' : 'people') + '</span><div style="flex:1;min-width:0"><b>' + esc(name) + '</b><div class="sm dim">' + esc(rw) + '</div>' +
