@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="111">
+<meta name="ld-web" content="112">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -2292,7 +2292,10 @@ window.__ldImport = txt => { if (!txt) return; if (!ME) { ui.pendingImport = txt
 function afterLoginLinks(){ if (!ui.pendingImport) { try { const p = A && A.pendingImport ? A.pendingImport() : ''; if (p) ui.pendingImport = p; } catch (e) {} }
   if (ui.pendingImport && ME) { const t = ui.pendingImport; ui.pendingImport = null; setTimeout(() => window.__ldImport(t), 600); }
   if (ui.pendingHandle) { const h = ui.pendingHandle; ui.pendingHandle = null; setTimeout(() => openHandle(h), 400); } }
-function shareOut(text, done){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast(done || 'Texto copiado. Cole onde quiser.'); } }
+function shareOut(text, done){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else copyText(text, done || 'Texto copiado. Cole onde quiser.'); }
+// copia texto; se o navegador recusar a área de transferência, usa o método antigo e avisa se mesmo assim falhar
+function copyText(text, msg){ const old = () => { try { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); toast(ok ? msg : 'Não foi possível copiar. Copie à mão.'); } catch (e) { toast('Não foi possível copiar. Copie à mão.'); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(msg), old); else old(); }
 function shareBook(b){ const e = ME && entry(ME.id, b.id), r = ME && review(ME.id, b.id), st = e && e.status, tot = b.pages || 0, pg = e && e.progress || 0;
   const k = encodeURIComponent((String(b.title || '').split(':')[0] + ' ' + String(b.author || '').split(',')[0]).trim());
   const head = (st === 'lendo' ? '📖 Estou a ler' : st === 'lido' ? '✅ Li' : st === 'quero' ? '🔖 Quero ler' : '📚 Recomendo') + ' «' + b.title + '»' + (b.author ? ', de ' + b.author : '') + '.';
@@ -2329,7 +2332,7 @@ function inviteSheet(fresh){ const online = backend.name === 'supabase' && cover
     (backend.name !== 'supabase' ? '<p class="note">Em modo local cada conta fica só no telemóvel onde foi criada, por isso os convites de amigos noutros telemóveis só contam com as contas online (Supabase) ligadas.</p>' : ''));
 }
 function inviteText(){ return 'Junta-te a mim na Leitura Diária! Organiza a estante, vê o que os amigos estão a ler e cumpre o desafio do ano. Ao criar conta usa o meu código ' + inviteCode(ME) + ' e ficamos ligados.\n\nInstala aqui: ' + SITE; }
-function shareTextOut(text){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast('Convite copiado.'); } }
+function shareTextOut(text){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else copyText(text, 'Convite copiado.'); }
 function peopleHits(){ const nq = norm(String(ui.q || '').replace(/^@/, '')); if (nq.length < 2 || !ME) return '';
   const ppl = D.profiles.filter(p => p.id !== ME.id && (norm(p.name).includes(nq) || norm(p.handle || '').includes(nq.replace(/ /g, '')) || (p.handle || '').includes(handleClean(String(ui.q || '').replace(/^@/, ''))))).slice(0, 6);
   return ppl.length ? '<section class="sec"><header><h2>Leitores</h2></header><div class="card list">' + ppl.map(p => '<button class="li" data-act="person" data-id="' + esc(p.id) + '">' + avatar(p) + '<div style="flex:1"><b>' + esc(p.name) + '</b><div class="sm dim">@' + esc(p.handle) + '</div></div>' + (following(ME.id).includes(p.id) ? '<span class="sm dim">A seguir</span>' : '') + '</button>').join('') + '</div></section>' : ''; }
