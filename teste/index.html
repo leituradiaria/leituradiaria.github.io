@@ -99,6 +99,7 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:13.5px;white-space:nowrap}
 .chip svg{width:16px;height:16px}
+.chipbtn{cursor:pointer;color:inherit;font:inherit;min-height:40px;transition:transform .12s,background .2s}.chipbtn:active{transform:scale(.96)}.chipbtn:hover{border-color:var(--accent)}
 
 /* Capas */
 .cover{position:relative;aspect-ratio:2/3;border-radius:4px 8px 8px 4px;overflow:hidden;background:var(--surface-2);box-shadow:0 1px 1px rgba(0,0,0,.15),0 8px 18px -8px rgba(0,0,0,.45);container-type:inline-size}
@@ -1858,19 +1859,20 @@ function badgeGrid(u){ const s = statsFor(u), have = new Set(earned(u)), pr = b 
     return '<div class="card bd' + (on ? '' : ' off') + '">' + (on ? '<span class="got" aria-label="Conquistada">' + ic('check', 3) + '</span>' : '') + '<span class="medal">' + ic(on ? b.icon : 'lock') + '</span><div style="flex:1;min-width:0"><b>' + esc(b.name) + '</b><small>' + (on ? esc(b.desc) : Math.min(c, t).toLocaleString('pt-PT') + ' de ' + t.toLocaleString('pt-PT') + ' · ' + esc(b.desc)) + '</small>' + (on ? '' : '<span class="bdp"><i style="width:' + Math.round(Math.min(1, c / t) * 100) + '%"></i></span>') + '</div></div>'; };
   return '<div class="badges">' + list.slice(0, ui.bdOpen ? list.length : 4).map(card).join('') + '</div>' +
     '<button class="btn line sm bdmore" data-act="bdmore" aria-expanded="' + !!ui.bdOpen + '">' + ic('chev') + (ui.bdOpen ? 'Mostrar menos' : 'Ver todas as conquistas (' + BADGES.length + ')') + '</button>'; }
+function peopleSheet(kind){ const fw = following(ME.id), fr = followers(ME.id); const people = ids => ids.map(id => profile(id)).filter(Boolean), row = f => '<button class="li" data-act="person" data-id="' + esc(f.id) + '">' + avatar(f) + '<div style="flex:1"><b>' + esc(f.name) + '</b><div class="sm dim">@' + esc(f.handle) + '</div></div></button>', cnt = n => '<span class="dim sm">' + n + '</span>';
+      const a = fw.length ? '<div class="list">' + people(fw).map(row).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda não segue ninguém. Em Explorar encontra leitores com gostos parecidos.</p>';
+  const b = fr.length ? '<p class="sm dim" style="margin:0 0 6px">Pessoas que o seguem. Toque numa para ver o perfil e, se quiser, seguir de volta.</p><div class="list">' + people(fr).map(f => row(f).replace('</div></div></button>', '</div></div><span class="sm ' + (fw.includes(f.id) ? 'dim' : '') + '" style="' + (fw.includes(f.id) ? '' : 'color:var(--accent)') + '">' + (fw.includes(f.id) ? 'Segue também' : 'Seguir de volta') + '</span></button>')).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda ninguém o segue. Partilhe o seu perfil com os amigos.</p>';
+  openSheet('<h2>' + (kind === 'fw' ? 'A seguir' : 'Seguidores') + ' <span class="dim sm">' + (kind === 'fw' ? fw.length : fr.length) + '</span></h2>' + (kind === 'fw' ? a : b)); }
 function viewPerfil(){
   const p = ME, lidos = shelfOf(p.id).filter(s => s.status === 'lido').length, fw = following(p.id), fr = followers(p.id), n = earned(p.id).length;
   const conf = D.config || {}, live = backend.name === 'supabase';
   return '<header class="band screen"><div class="wrap"><div class="row" style="gap:16px;align-items:flex-start">' + avatar(p, 'lg') + '<div style="flex:1;min-width:0"><h1 style="font-size:28px">' + esc(p.name) + plusBadge(p.id) + '</h1><div class="dim">@' + esc(p.handle) + '</div></div><button class="bell" data-act="settings" aria-label="Definições">' + ic('gear') + '</button></div>' +
     (p.bio ? '<p style="margin:14px 0 0;font-family:var(--serif);font-size:17px">' + esc(p.bio) + '</p>' : '') +
-    '<div class="chips"><span class="chip"><b>' + lidos + '</b> lidos</span><span class="chip"><b>' + fr.length + '</b> seguidores</span><span class="chip"><b>' + fw.length + '</b> a seguir</span><span class="chip"><b>' + n + '</b> conquistas</span></div>' +
+    '<div class="chips">' + [['lidos', lidos, 'lidos'], ['fr', fr.length, 'seguidores'], ['fw', fw.length, 'a seguir'], ['bd', n, 'conquistas']].map(([k, v, t]) => '<button type="button" class="chip chipbtn" data-act="pchip" data-v="' + k + '"><b>' + v + '</b> ' + t + '</button>').join('') + '</div>' +
     '<div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px"><button class="btn line sm" style="color:var(--ink)" data-act="editprofile">' + ic('edit') + 'Editar perfil</button><button class="btn sm" data-act="share" data-v="perfil">' + ic('share') + 'Partilhar o meu perfil</button></div></div></header>' +
     '<div class="wrap">' + identitySec(p, true) + plusCard() + '<section class="sec card pad"><div class="row"><div style="flex:1"><h2>Desafio ' + YEAR + '</h2><p class="dim sm" style="margin:4px 0 0">' + readIn(p.id, YEAR).length + ' de ' + (p.annual_goal || 12) + ' livros · ' + pace(p.id) + '</p></div><button class="btn ghost sm" data-act="goal">Mudar meta</button></div>' +
     '<div class="bar" style="height:10px;margin-top:14px"><i style="width:' + Math.min(100, Math.round(readIn(p.id, YEAR).length / (p.annual_goal || 12) * 100)) + '%"></i></div></section>' +
     '<section class="sec"><header><h2>Conquistas</h2><span class="dim sm">' + n + ' de ' + BADGES.length + '</span></header>' + badgeGrid(p.id) + '</section>' +
-    (() => { const people = ids => ids.map(id => profile(id)).filter(Boolean), row = f => '<button class="li" data-act="person" data-id="' + esc(f.id) + '">' + avatar(f) + '<div style="flex:1"><b>' + esc(f.name) + '</b><div class="sm dim">@' + esc(f.handle) + '</div></div></button>', cnt = n => '<span class="dim sm">' + n + '</span>';
-      return fold('fw', 'A seguir', cnt(fw.length), fw.length ? '<div class="list">' + people(fw).map(row).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda não segue ninguém. Em Explorar encontra leitores com gostos parecidos.</p>') +
-        fold('fr', 'Seguidores', cnt(fr.length), fr.length ? '<p class="sm dim" style="margin:0 0 6px">Pessoas que o seguem. Toque numa para ver o perfil e, se quiser, seguir de volta.</p><div class="list">' + people(fr).map(f => row(f).replace('</div></div></button>', '</div></div><span class="sm ' + (fw.includes(f.id) ? 'dim' : '') + '" style="' + (fw.includes(f.id) ? '' : 'color:var(--accent)') + '">' + (fw.includes(f.id) ? 'Segue também' : 'Seguir de volta') + '</span></button>')).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda ninguém o segue. Partilhe o seu perfil com os amigos.</p>'); })() +
     '<section class="sec card list">' +
       '<button class="li" data-act="invite">' + ic('people') + '<div style="flex:1"><b>Convidar amigos</b><div class="sm dim">Com 10 amigos ganha um mês de Plus grátis</div></div>' + ic('chev') + '</button>' +
       '<button class="li" data-act="import">' + ic('book') + '<div style="flex:1"><b>Importar livros</b><div class="sm dim">Do Goodreads, do StoryGraph ou de um ficheiro CSV</div></div>' + ic('chev') + '</button></section>' +
@@ -2868,6 +2870,7 @@ document.addEventListener('click', async e => {
     case 'close': closeSheet(); break;
     case 'book': { const b = book(id) || remote[id]; if (b) bookSheet(id); break; }
     case 'person': personSheet(id); break;
+      case 'pchip': if (v === 'lidos') { ui.shelf = 'lido'; location.hash = 'estante'; } else if (v === 'fr' || v === 'fw') peopleSheet(v); else { ui.bdOpen = true; render(); requestAnimationFrame(() => { const h = [...document.querySelectorAll('#app .sec h2')].find(x => x.textContent === 'Conquistas'); if (h) h.scrollIntoView({behavior:'smooth', block:'start'}); }); } break;
     case 'notifs': notifSheet(); break;
     case 'import': importSheet(); break;
     case 'importpaste': { const t = ($('#impt') || {}).value || ''; if (!t.trim()) { toast('Cole primeiro o conteúdo do ficheiro.'); break; } el.disabled = true; el.textContent = 'A importar…'; await runImport(t); break; }
