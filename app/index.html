@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="112">
+<meta name="ld-web" content="113">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -99,6 +99,7 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:13.5px;white-space:nowrap}
 .chip svg{width:16px;height:16px}
+.chipbtn{cursor:pointer;color:inherit;font:inherit;min-height:40px;transition:transform .12s,background .2s}.chipbtn:active{transform:scale(.96)}.chipbtn:hover{border-color:var(--accent)}
 
 /* Capas */
 .cover{position:relative;aspect-ratio:2/3;border-radius:4px 8px 8px 4px;overflow:hidden;background:var(--surface-2);box-shadow:0 1px 1px rgba(0,0,0,.15),0 8px 18px -8px rgba(0,0,0,.45);container-type:inline-size}
@@ -1511,10 +1512,11 @@ function shuffled(list, seed){ let s = (seed >>> 0) || 1; const a = list.slice()
    Atualiza no máximo de 6 em 6 horas; sem rede mostra a última lista guardada. */
 let trendBusy = false;
 const JUNK_PUB = /independently|lera\.mobi|clube de autores|playce|createspace|kdp/i;
-function trending(){ const c = D.hot4; if ((!c || NOW() - c.at > 6 * 3600e3) && !trendBusy) { trendBusy = true; fetchTrending().finally(() => { trendBusy = false; }); } return c ? c : null; }
+function trending(){ let c = D.hot4; if (c && (c.lang || 'pt') !== lang()) c = null; if ((!c || NOW() - c.at > 6 * 3600e3) && !trendBusy) { trendBusy = true; fetchTrending().finally(() => { trendBusy = false; }); } return c ? c : null; }
 /* ---- Apple Books Portugal: os tops reais da loja portuguesa (geral e por categoria) ---- */
 const APPLE_G = {'Romance':[9003], 'Thriller e mistério':[9032], 'Fantasia':[10044], 'Ficção científica':[10063], 'Ficção':[9031], 'Biografia':[9008], 'História':[9015], 'Não ficção':[9002], 'Infantojuvenil':[11086], 'Terror':[10048], 'Jovem adulto':[11165], 'Saúde e desenvolvimento pessoal':[9025], 'Negócios e finanças':[9009], 'Humor':[9012], 'Religião e espiritualidade':[9018], 'Ciência e natureza':[9019], 'Culinária':[9028], 'Viagens e aventura':[9004], 'Arte e entretenimento':[9007]};
 const appleCache = {};
+const isEN = () => lang() === 'en', apCC = () => isEN() ? 'us' : 'pt', olLang = () => isEN() ? 'en' : 'pt'; // no modo inglês o Explorar mostra edições em inglês
 const FOREIGN_T = /(?<!\p{L})(le|la|les|des|une|moi|avec|pour|dans|sur|der|die|und|ein|eine|el|los|las|del|una|con|y|il|di|della|años|su|sus|eso|esa|cómo|qué|muy|mujer|hombre|nuestro|nuestra|historia|corazón|niño|niña)(?!\p{L})|ñ/iu; // francês, alemão, espanhol, italiano
 function appleBook(e, g){
   const id = ((e.id || {}).attributes || {})['im:id'], title = (e['im:name'] || {}).label, author = (e['im:artist'] || {}).label, cat = ((e.category || {}).attributes || {}).label || '';
@@ -1524,22 +1526,22 @@ function appleBook(e, g){
   return {id:'ap:' + id, title, author, year:+rel || null, pages:0, genres:gs, cat, description:unent(String((e.summary || {}).label || '')).replace(/\s+/g, ' ').slice(0, 1400), cover_key:'', cover_url:img.replace(/\/[0-9]+x[0-9]+bb\.(png|jpg)$/, '/240x360bb.jpg'), isbn:'', source:'Apple Books', cv:2};
 }
 async function appleTop(genreId, g){
-  const k = genreId || 'all', c = appleCache[k]; if (c && NOW() - c.at < 3 * 3600e3) return c.list;
-  const j = await getJSON('https://itunes.apple.com/pt/rss/toppaidebooks/limit=100' + (genreId ? '/genre=' + genreId : '') + '/json'), seen = new Set();
+  const k = (genreId || 'all') + '|' + apCC(), c = appleCache[k]; if (c && NOW() - c.at < 3 * 3600e3) return c.list;
+  const j = await getJSON('https://itunes.apple.com/' + apCC() + '/rss/toppaidebooks/limit=100' + (genreId ? '/genre=' + genreId : '') + '/json'), seen = new Set();
   const list = [].concat((j.feed || {}).entry || []).map((e, i) => { const b = appleBook(e, g); if (b) b.rank = i + 1; return b; })
     .filter(b => { if (!b || /bíblia|bible/i.test(b.cat + ' ' + b.title)) return false; const t = normT(b.title); if (seen.has(t)) return false; seen.add(t); return true; });
   appleCache[k] = {at:NOW(), list}; list.forEach(b => { remote[b.id] = remote[b.id] || b; }); return list;
 }
 async function olList(sort, from){
-  const r = await withTimeout(fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent('language:por first_publish_year:[' + from + ' TO ' + YEAR + ']') + '&sort=' + sort + '&lang=pt&limit=60&fields=key,title,author_name,cover_i,first_publish_year,number_of_pages_median,subject,editions,editions.key,editions.title,editions.cover_i,editions.publisher,editions.language'), 12000);
+  const r = await withTimeout(fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent('language:' + (isEN() ? 'eng' : 'por') + ' first_publish_year:[' + from + ' TO ' + YEAR + ']') + '&sort=' + sort + '&lang=' + olLang() + '&limit=60&fields=key,title,author_name,cover_i,first_publish_year,number_of_pages_median,subject,editions,editions.key,editions.title,editions.cover_i,editions.publisher,editions.language'), 12000);
   const j = await r.json(), seen = new Set();
-  return (j.docs || []).map(d => { const e0 = ((d.editions || {}).docs || [])[0] || {}, e = (e0.language || []).includes('por') ? e0 : {}, cov = e.cover_i || d.cover_i, subj = (d.subject || []).slice(0, 30), g = ptGenres(subj.slice(0, 8)).filter(x => Object.values(GENRE_PT).includes(x));
+  return (j.docs || []).map(d => { const e0 = ((d.editions || {}).docs || [])[0] || {}, e = !isEN() && (e0.language || []).includes('por') ? e0 : {}, cov = e.cover_i || d.cover_i, subj = (d.subject || []).slice(0, 30), g = ptGenres(subj.slice(0, 8)).filter(x => Object.values(GENRE_PT).includes(x));
       if (subj.some(x => /erotic|erótic|bdsm|dark romance|smut|spicy|explicit sex|sexual content|new adult/i.test(x))) g.push('+18');
       return {id:'ol:' + String(d.key).replace('/works/', ''), title:e.title || d.title, author:(d.author_name || []).slice(0, 2).join(', '), year:d.first_publish_year || null, pages:d.number_of_pages_median || 0, genres:g, description:'', cover_key:'', cover_url:cov ? 'https://covers.openlibrary.org/b/id/' + cov + '-L.jpg' : '', isbn:'', source:'Open Library', pub:(e.publisher || [])[0] || ''}; })
     .filter(b => { const k = normT(b.title); if (!b.title || !b.cover_url || !b.author || JUNK_PUB.test(b.pub) || seen.has(k)) return false; seen.add(k); return true; });
 }
 async function newest(){ const out = [], seen = new Set();
-  for (const y of [YEAR, YEAR - 1]) { const r = await withTimeout(fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent('subject:fiction first_publish_year:' + y) + '&sort=readinglog&lang=pt&limit=40&fields=' + OL_FIELDS), 12000); const j = await r.json();
+  for (const y of [YEAR, YEAR - 1]) { const r = await withTimeout(fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent('subject:fiction first_publish_year:' + y) + '&sort=readinglog&lang=' + olLang() + '&limit=40&fields=' + OL_FIELDS), 12000); const j = await r.json();
     (j.docs || []).forEach(d => { const b = olBook(d, ''); if (b && !seen.has(normT(b.title))) { seen.add(normT(b.title)); b.year = y; out.push(b); } }); }
   return out; }
 async function fetchTrending(){
@@ -1554,8 +1556,8 @@ async function fetchTrending(){
     const seenF = new Set(), fresh = [];
     apl.concat(...tops.map(t => t.status === 'fulfilled' ? t.value : []), olNew.status === 'fulfilled' ? olNew.value : [])
       .forEach(b => { const t = normT(b.title); if ((b.year || 0) >= YEAR - 1 && !seenF.has(t)) { seenF.add(t); fresh.push(b); } });
-    if (hot.length) { D.hot4 = {at:NOW(), hot, fresh, src:hot[0] && hot[0].source}; delete D.trendPT; delete D.hot3; saveDevice(); if (ME && route === 'explorar' && !ui.results && !ui.genre && !sheetOpen()) render(); }
-  } catch (e) { if (!D.hot4) { D.hot4 = {at:NOW() - 5.9 * 3600e3, hot:[], fresh:[]}; if (ME && route === 'explorar') render(); } } // sem rede: tenta outra vez daqui a pouco
+    if (hot.length) { D.hot4 = {at:NOW(), hot, fresh, src:hot[0] && hot[0].source, lang:lang()}; delete D.trendPT; delete D.hot3; saveDevice(); if (ME && route === 'explorar' && !ui.results && !ui.genre && !sheetOpen()) render(); }
+  } catch (e) { if (!D.hot4 || (D.hot4.lang || 'pt') !== lang()) { D.hot4 = {at:NOW() - 5.9 * 3600e3, hot:[], fresh:[], lang:lang()}; if (ME && route === 'explorar') render(); } } // sem rede: tenta outra vez daqui a pouco
 }
 const PAL = ['#6e1a2e','#1f4e79','#7a4a12','#2d5a4a','#5b3a7a','#9a3412','#3d3a35','#0f5e63'];
 function gen(b){ let h = 0; for (const c of String(b.title)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -1705,7 +1707,7 @@ function nextReads(reading){
     suggRow('Parecidos com «' + esc(b.title) + '»', '', fresh(S.parecidos.length ? S.parecidos : S.autor));
 }
 function homeHot(){ const T = trending(), hot = ((T || {}).hot || []).filter(listOk).slice(0, 10); if (!hot.length) return ''; hot.forEach(b => { remote[b.id] = remote[b.id] || b; });
-  return '<section class="sec"><header><h2>Em alta em Portugal</h2><a class="more" href="#explorar">Ver top 20</a></header><div class="hero">' + hot.slice(0, 5).map((b, i) => '<button class="hcard" data-act="book" data-id="' + esc(b.id) + '" aria-label="Número ' + (i + 1) + ' em alta: ' + esc(b.title) + '"><span class="hbg" style="background-image:url(&quot;' + esc(b.cover_url) + '&quot;)"></span><span class="hin">' + cover(b, 'width:116px;flex:none') + '<span class="htx"><span class="hbadge">Nº ' + (i + 1) + ' em Portugal' + (isEnEd(b) ? ' · em inglês' : '') + '</span><b>' + esc(b.title) + '</b><span class="hau">' + esc(b.author) + '</span><span class="hcta">Ver livro ' + ic('chev', 2) + '</span></span></span></button>').join('') + '</div></section>'; }
+  return '<section class="sec"><header><h2>' + (isEN() ? 'Trending now' : 'Em alta em Portugal') + '</h2><a class="more" href="#explorar">Ver top 20</a></header><div class="hero">' + hot.slice(0, 5).map((b, i) => '<button class="hcard" data-act="book" data-id="' + esc(b.id) + '" aria-label="Número ' + (i + 1) + ' em alta: ' + esc(b.title) + '"><span class="hbg" style="background-image:url(&quot;' + esc(b.cover_url) + '&quot;)"></span><span class="hin">' + cover(b, 'width:116px;flex:none') + '<span class="htx"><span class="hbadge">Nº ' + (i + 1) + ' em Portugal' + (isEnEd(b) ? ' · em inglês' : '') + '</span><b>' + esc(b.title) + '</b><span class="hau">' + esc(b.author) + '</span><span class="hcta">Ver livro ' + ic('chev', 2) + '</span></span></span></button>').join('') + '</div></section>'; }
 function viewInicio(){
   const h = new Date().getHours(), hi = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
   const reading = shelfOf(ME.id).filter(s => s.status === 'lendo').sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
@@ -1764,9 +1766,9 @@ function viewExplorar(){
     const heroCard = (b, i) => '<button class="hcard" data-act="book" data-id="' + esc(b.id) + '" aria-label="Número ' + (i + 1) + ' em alta: ' + esc(b.title) + ', de ' + esc(b.author) + '"><span class="hbg" style="background-image:url(&quot;' + esc(b.cover_url) + '&quot;)"></span><span class="hin">' + cover(b, 'width:116px;flex:none') +
       '<span class="htx"><span class="hbadge">Nº ' + (i + 1) + ' em Portugal' + (isEnEd(b) ? ' · em inglês' : '') + '</span><b>' + esc(b.title) + '</b><span class="hau">' + esc(b.author) + (b.year ? ' · ' + b.year : '') + '</span><span class="hcta">Ver livro ' + ic('chev', 2) + '</span></span></span></button>';
     const featCard = b => '<button class="fcard" data-act="book" data-id="' + esc(b.id) + '">' + cover(b) + '<div><div class="gn">' + esc([genreOf(b) || 'Novidade', lgTag(b)].filter(Boolean).join(' · ')) + '</div><b>' + esc(b.title) + '</b><div class="sm dim">' + esc(b.author) + '</div><p>' + (b.year === YEAR ? 'Novidade de ' + YEAR + '. Um dos lançamentos mais lidos do ano.' : 'Lançado em ' + b.year + ' e entre os mais lidos desde então.') + '</p></div></button>';
-    body = (hot.length ? '<section class="sec"><header><h2>Em alta em Portugal</h2><span class="dim sm">' + (hot[0] && hot[0].source === 'Apple Books' ? 'top Apple Books · hoje' : 'atualizado hoje') + '</span></header><div class="hero">' + hot.slice(0, 5).map(heroCard).join('') + '</div></section>' +
+    body = (hot.length ? '<section class="sec"><header><h2>' + (isEN() ? 'Trending now' : 'Em alta em Portugal') + '</h2><span class="dim sm">' + (hot[0] && hot[0].source === 'Apple Books' ? 'top Apple Books · hoje' : 'atualizado hoje') + '</span></header><div class="hero">' + hot.slice(0, 5).map(heroCard).join('') + '</div></section>' +
         row('Top 20 do momento', 'os mais lidos agora', hot.map((b, i) => bk(b, '<div class="a"><b class="rank">' + (i + 1) + '</b> ' + esc(b.author) + '</div>')))
-        : T === null ? '<section class="sec"><header><h2>Em alta em Portugal</h2><span class="dim sm">a carregar…</span></header><div class="hero"><div class="hcard sk"></div><div class="hcard sk"></div></div></section>' : '') +
+        : T === null ? '<section class="sec"><header><h2>' + (isEN() ? 'Trending now' : 'Em alta em Portugal') + '</h2><span class="dim sm">a carregar…</span></header><div class="hero"><div class="hcard sk"></div><div class="hcard sk"></div></div></section>' : '') +
       (feat.length ? '<section class="sec"><header><h2>Destaques</h2><span class="dim sm">lançamentos ' + (YEAR - 1) + '–' + YEAR + '</span></header><div class="shelfrow feat">' + feat.map(featCard).join('') + '</div></section>' : '') +
       row('Recomendados', 'com base nos seus gostos', recs.filter(x => (x.b.year || 0) >= 2010).map(x => bk(x.b, '<div class="a" title="' + esc(x.why) + '">' + esc(x.why) + '</div>'))) +
       (nb.length ? '<section class="sec"><header><h2>Leitores com gostos parecidos</h2></header><div class="people">' + nb.map(({p, score, common}) => { const f = following(ME.id).includes(p.id);
@@ -1858,19 +1860,20 @@ function badgeGrid(u){ const s = statsFor(u), have = new Set(earned(u)), pr = b 
     return '<div class="card bd' + (on ? '' : ' off') + '">' + (on ? '<span class="got" aria-label="Conquistada">' + ic('check', 3) + '</span>' : '') + '<span class="medal">' + ic(on ? b.icon : 'lock') + '</span><div style="flex:1;min-width:0"><b>' + esc(b.name) + '</b><small>' + (on ? esc(b.desc) : Math.min(c, t).toLocaleString('pt-PT') + ' de ' + t.toLocaleString('pt-PT') + ' · ' + esc(b.desc)) + '</small>' + (on ? '' : '<span class="bdp"><i style="width:' + Math.round(Math.min(1, c / t) * 100) + '%"></i></span>') + '</div></div>'; };
   return '<div class="badges">' + list.slice(0, ui.bdOpen ? list.length : 4).map(card).join('') + '</div>' +
     '<button class="btn line sm bdmore" data-act="bdmore" aria-expanded="' + !!ui.bdOpen + '">' + ic('chev') + (ui.bdOpen ? 'Mostrar menos' : 'Ver todas as conquistas (' + BADGES.length + ')') + '</button>'; }
+function peopleSheet(kind){ const fw = following(ME.id), fr = followers(ME.id); const people = ids => ids.map(id => profile(id)).filter(Boolean), row = f => '<button class="li" data-act="person" data-id="' + esc(f.id) + '">' + avatar(f) + '<div style="flex:1"><b>' + esc(f.name) + '</b><div class="sm dim">@' + esc(f.handle) + '</div></div></button>', cnt = n => '<span class="dim sm">' + n + '</span>';
+      const a = fw.length ? '<div class="list">' + people(fw).map(row).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda não segue ninguém. Em Explorar encontra leitores com gostos parecidos.</p>';
+  const b = fr.length ? '<p class="sm dim" style="margin:0 0 6px">Pessoas que o seguem. Toque numa para ver o perfil e, se quiser, seguir de volta.</p><div class="list">' + people(fr).map(f => row(f).replace('</div></div></button>', '</div></div><span class="sm ' + (fw.includes(f.id) ? 'dim' : '') + '" style="' + (fw.includes(f.id) ? '' : 'color:var(--accent)') + '">' + (fw.includes(f.id) ? 'Segue também' : 'Seguir de volta') + '</span></button>')).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda ninguém o segue. Partilhe o seu perfil com os amigos.</p>';
+  openSheet('<h2>' + (kind === 'fw' ? 'A seguir' : 'Seguidores') + ' <span class="dim sm">' + (kind === 'fw' ? fw.length : fr.length) + '</span></h2>' + (kind === 'fw' ? a : b)); }
 function viewPerfil(){
   const p = ME, lidos = shelfOf(p.id).filter(s => s.status === 'lido').length, fw = following(p.id), fr = followers(p.id), n = earned(p.id).length;
   const conf = D.config || {}, live = backend.name === 'supabase';
   return '<header class="band screen"><div class="wrap"><div class="row" style="gap:16px;align-items:flex-start">' + avatar(p, 'lg') + '<div style="flex:1;min-width:0"><h1 style="font-size:28px">' + esc(p.name) + plusBadge(p.id) + '</h1><div class="dim">@' + esc(p.handle) + '</div></div><button class="bell" data-act="settings" aria-label="Definições">' + ic('gear') + '</button></div>' +
     (p.bio ? '<p style="margin:14px 0 0;font-family:var(--serif);font-size:17px">' + esc(p.bio) + '</p>' : '') +
-    '<div class="chips"><span class="chip"><b>' + lidos + '</b> lidos</span><span class="chip"><b>' + fr.length + '</b> seguidores</span><span class="chip"><b>' + fw.length + '</b> a seguir</span><span class="chip"><b>' + n + '</b> conquistas</span></div>' +
+    '<div class="chips">' + [['lidos', lidos, 'lidos'], ['fr', fr.length, 'seguidores'], ['fw', fw.length, 'a seguir'], ['bd', n, 'conquistas']].map(([k, v, t]) => '<button type="button" class="chip chipbtn" data-act="pchip" data-v="' + k + '"><b>' + v + '</b> ' + t + '</button>').join('') + '</div>' +
     '<div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px"><button class="btn line sm" style="color:var(--ink)" data-act="editprofile">' + ic('edit') + 'Editar perfil</button><button class="btn sm" data-act="share" data-v="perfil">' + ic('share') + 'Partilhar o meu perfil</button></div></div></header>' +
     '<div class="wrap">' + identitySec(p, true) + plusCard() + '<section class="sec card pad"><div class="row"><div style="flex:1"><h2>Desafio ' + YEAR + '</h2><p class="dim sm" style="margin:4px 0 0">' + readIn(p.id, YEAR).length + ' de ' + (p.annual_goal || 12) + ' livros · ' + pace(p.id) + '</p></div><button class="btn ghost sm" data-act="goal">Mudar meta</button></div>' +
     '<div class="bar" style="height:10px;margin-top:14px"><i style="width:' + Math.min(100, Math.round(readIn(p.id, YEAR).length / (p.annual_goal || 12) * 100)) + '%"></i></div></section>' +
     '<section class="sec"><header><h2>Conquistas</h2><span class="dim sm">' + n + ' de ' + BADGES.length + '</span></header>' + badgeGrid(p.id) + '</section>' +
-    (() => { const people = ids => ids.map(id => profile(id)).filter(Boolean), row = f => '<button class="li" data-act="person" data-id="' + esc(f.id) + '">' + avatar(f) + '<div style="flex:1"><b>' + esc(f.name) + '</b><div class="sm dim">@' + esc(f.handle) + '</div></div></button>', cnt = n => '<span class="dim sm">' + n + '</span>';
-      return fold('fw', 'A seguir', cnt(fw.length), fw.length ? '<div class="list">' + people(fw).map(row).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda não segue ninguém. Em Explorar encontra leitores com gostos parecidos.</p>') +
-        fold('fr', 'Seguidores', cnt(fr.length), fr.length ? '<p class="sm dim" style="margin:0 0 6px">Pessoas que o seguem. Toque numa para ver o perfil e, se quiser, seguir de volta.</p><div class="list">' + people(fr).map(f => row(f).replace('</div></div></button>', '</div></div><span class="sm ' + (fw.includes(f.id) ? 'dim' : '') + '" style="' + (fw.includes(f.id) ? '' : 'color:var(--accent)') + '">' + (fw.includes(f.id) ? 'Segue também' : 'Seguir de volta') + '</span></button>')).join('') + '</div>' : '<p class="dim sm" style="margin:0">Ainda ninguém o segue. Partilhe o seu perfil com os amigos.</p>'); })() +
     '<section class="sec card list">' +
       '<button class="li" data-act="invite">' + ic('people') + '<div style="flex:1"><b>Convidar amigos</b><div class="sm dim">Com 10 amigos ganha um mês de Plus grátis</div></div>' + ic('chev') + '</button>' +
       '<button class="li" data-act="import">' + ic('book') + '<div style="flex:1"><b>Importar livros</b><div class="sm dim">Do Goodreads, do StoryGraph ou de um ficheiro CSV</div></div>' + ic('chev') + '</button></section>' +
@@ -2085,7 +2088,7 @@ const fmtN = n => n >= 1e6 ? ((x => x + (x === '1' ? ' milhão' : ' milhões'))(
 const OTHER_SCRIPT = /[\u0400-\u04FF\u0590-\u06FF\u0900-\u0DFF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
 const ADULT_SUBJ = /erotic|erótic|bdsm|dark romance|smut|spicy|explicit sex|sexual content|new adult/i;
 const PER_YEAR = 4; // páginas de 30 por ano (até 120 livros por ano)
-function olBook(d, g){ const e0 = ((d.editions || {}).docs || [])[0] || {}, pt = (e0.language || []).includes('por'), e = pt ? e0 : {}, langs = d.language || [], cov = e.cover_i || d.cover_i, subj = (d.subject || []).slice(0, 40), title = e.title || d.title;
+function olBook(d, g){ const e0 = ((d.editions || {}).docs || [])[0] || {}, pt = !isEN() && (e0.language || []).includes('por'), e = pt ? e0 : {}, langs = d.language || [], cov = e.cover_i || d.cover_i, subj = (d.subject || []).slice(0, 40), title = e.title || d.title;
   if (!title || !d.author_name || !cov || OTHER_SCRIPT.test(title) || !(pt || langs.includes('por') || langs.includes('eng'))) return null;
   const gs = ptGenres(subj.slice(0, 8)).filter(x => Object.values(GENRE_PT).includes(x)); if (g === 'Romance +18' || subj.some(x => ADULT_SUBJ.test(x))) gs.push('+18');
   return {id:'ol:' + String(d.key).replace('/works/', ''), title, author:d.author_name.slice(0, 2).join(', '), year:d.first_publish_year || null, pages:d.number_of_pages_median || 0, genres:gs.length ? gs : (g ? [g] : []), description:'', cover_key:'', cover_url:'https://covers.openlibrary.org/b/id/' + cov + '-M.jpg', isbn:'', source:'Open Library'}; }
@@ -2102,17 +2105,17 @@ async function fallbackLoad(g, st, quiet){
   let n = 0;
   if (!st.gbDone && GB_T[g]) try {
     if (st.gbOff && Date.now() - st.gbOff < 600e3) throw 0; // quota esgotada há pouco: não insiste
-    const j = await getJSON('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent('subject:"' + GB_T[g] + '"') + '&langRestrict=pt&printType=books&orderBy=relevance&maxResults=40&startIndex=' + ((st.gb || 0) * 40)).catch(e => { st.gbOff = Date.now(); throw 0; }), it = j.items || []; st.gb = (st.gb || 0) + 1; if (!it.length || st.gb >= 25) st.gbDone = true;
+    const j = await getJSON('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent('subject:"' + GB_T[g] + '"') + '&langRestrict=' + olLang() + '&printType=books&orderBy=relevance&maxResults=40&startIndex=' + ((st.gb || 0) * 40)).catch(e => { st.gbOff = Date.now(); throw 0; }), it = j.items || []; st.gb = (st.gb || 0) + 1; if (!it.length || st.gb >= 25) st.gbDone = true;
     it.forEach(v => { const i = v.volumeInfo || {}, img = ((i.imageLinks || {}).thumbnail || '').replace('http:', 'https:'), lang = i.language || '';
       if (!i.title || !img || !(i.authors || []).length || !/^(pt|en)/.test(lang) || OTHER_SCRIPT.test(i.title) || FOREIGN_T.test(i.title)) return;
       n += add({id:'gb:' + v.id, title:i.title + (i.subtitle && i.title.length < 30 ? ': ' + i.subtitle : ''), author:i.authors.slice(0, 2).join(', '), year:+(String(i.publishedDate || '').slice(0, 4)) || null, pages:i.pageCount || 0, genres:[g].concat((i.maturityRating === 'MATURE' || ADULT_SUBJ.test((i.categories || []).join(' '))) ? ['+18'] : []), description:String(i.description || '').slice(0, 1400), cover_key:'', cover_url:img.replace('&edge=curl', ''), isbn:((i.industryIdentifiers || []).find(x => x.type === 'ISBN_13') || {}).identifier || '', source:'Google Books', cv:2}); });
   } catch (e) { if (e !== 0) st.gbDone = st.gbDone || false; }
   let tries = 0;
   while (!n && !st.apsDone && tries++ < 3) try {
-    const base = AP_T[g] || g.toLowerCase(), terms = [base, base + ' ' + YEAR, base + ' ' + (YEAR - 1), base + ' best-seller', base + ' saga', base + ' série', base + ' livro 1'].concat(AP_WORDS.map(w => base + ' ' + w), AP_WORDS);
+    const base = isEN() ? (GB_T[g] || g.toLowerCase()) : (AP_T[g] || g.toLowerCase()), terms = isEN() ? [base, base + ' ' + YEAR, base + ' ' + (YEAR - 1), base + ' bestseller', base + ' series', base + ' book 1', base + ' novel', base + ' trilogy'] : [base, base + ' ' + YEAR, base + ' ' + (YEAR - 1), base + ' best-seller', base + ' saga', base + ' série', base + ' livro 1'].concat(AP_WORDS.map(w => base + ' ' + w), AP_WORDS);
     const term = terms[st.apsI || 0];
-    const j = await getJSON('https://itunes.apple.com/search?term=' + encodeURIComponent(term) + '&media=ebook&entity=ebook&country=pt&limit=200', 10000); st.apsI = (st.apsI || 0) + 1; if (st.apsI >= terms.length) st.apsDone = true;
-    (j.results || []).forEach(x => { if (!x.trackName || !x.artworkUrl100 || notPT(x.description) || (AP_GENRE[g] && !AP_GENRE[g].test((x.genres || []).join(' '))) || OTHER_SCRIPT.test(x.trackName) || FOREIGN_T.test(x.trackName) || +(x.releaseDate || '').slice(0, 4) > YEAR) return;
+    const j = await getJSON('https://itunes.apple.com/search?term=' + encodeURIComponent(term) + '&media=ebook&entity=ebook&country=' + apCC() + '&limit=200', 10000); st.apsI = (st.apsI || 0) + 1; if (st.apsI >= terms.length) st.apsDone = true;
+    (j.results || []).forEach(x => { if (!x.trackName || !x.artworkUrl100 || (!isEN() && notPT(x.description)) || (AP_GENRE[g] && !AP_GENRE[g].test((x.genres || []).join(' '))) || OTHER_SCRIPT.test(x.trackName) || FOREIGN_T.test(x.trackName) || +(x.releaseDate || '').slice(0, 4) > YEAR) return;
       n += add({id:'ap:' + x.trackId, title:x.trackName, author:x.artistName, year:+(x.releaseDate || '').slice(0, 4) || null, pages:0, genres:[g].concat(/erótic/i.test((x.genres || []).join(' ')) ? ['+18'] : []), description:unent(String(x.description || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').slice(0, 1400), cover_key:'', cover_url:x.artworkUrl100.replace(/\/[0-9]+x[0-9]+bb\.(png|jpg)$/, '/240x360bb.jpg'), isbn:'', source:'Apple Books', cv:2}); });
   } catch (e) { break; }
   return n;
@@ -2140,7 +2143,7 @@ async function catLoad1(g, quiet){
     const ck = g + '|' + ph + '|' + (ph === 'ano' ? st.year : ph === 'dec' ? st.dec : '') + '|' + (st.page + 1);
     let j = await catCacheGet(ck); // primeiro a cópia guardada no nosso servidor (rápida e sempre disponível)
     if (!j) { if (Date.now() - olDownAt < 90e3) throw 'skip'; // a Open Library falhou há pouco: vai direto à reserva
-      j = await catFetch(ck, q, st.page + 1) || await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=pt&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 9000); }
+      j = await catFetch(ck, q, st.page + 1) || await getJSON('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&sort=readinglog&lang=' + olLang() + '&limit=30&page=' + (st.page + 1) + '&fields=' + OL_FIELDS, 9000); }
     const docs = j.docs || []; st.page++; st.olFail = 0; olOk = true;
     const have = new Set(st.items.map(b => b.id)), haveT = new Set(st.items.map(b => normT(b.title)));
     docs.forEach(d => { const b = olBook(d, g); if (!b || have.has(b.id) || haveT.has(normT(b.title))) return; have.add(b.id); haveT.add(normT(b.title)); if (ph === 'ano') b.year = st.year; else { b.old = true; b.sep = ph === 'dec' ? (st.dec >= 2000 ? 'Anos ' + st.dec : 'Anos ' + String(st.dec).slice(2)) : 'Mais lidos de sempre'; } remote[b.id] = remote[b.id] || b; st.items.push(b); });
@@ -2282,6 +2285,30 @@ async function openHandle(h){ h = handleClean(decodeURIComponent(h || '')); if (
 function forgetUser(uid){ const acts = new Set((D.activities || []).filter(a => a.user_id === uid).map(a => a.id));
   TABLES.forEach(t => { if (Array.isArray(D[t])) D[t] = D[t].filter(r => !(r.user_id === uid || r.follower_id === uid || r.followee_id === uid || (t === 'profiles' && r.id === uid) || (r.activity_id && acts.has(r.activity_id)))); });
   if (D.ptotal) delete D.ptotal[uid]; if (D.birth) delete D.birth[uid]; }
+let repImg = null;
+async function reportSheet(){ repImg = null;
+  openSheet('<h2>Reportar um problema</h2><p class="dim">Conte o que aconteceu e o que estava a fazer. Juntamos automaticamente a versão da app e o ecrã onde estava, sem dados privados.</p>' +
+    '<form id="rform"><textarea class="in" id="rb" rows="5" minlength="3" maxlength="4000" required placeholder="Ex.: Ao abrir um livro no Explorar, a capa não aparece." aria-label="Descrição do problema"></textarea>' +
+    '<label class="btn ghost sm" style="margin-top:10px;display:inline-flex;gap:8px;align-items:center;min-height:44px">' + ic('camera') + ' Juntar captura de ecrã<input type="file" id="rimg" accept="image/*" hidden></label><div id="rprev" class="sm dim" style="margin-top:6px"></div>' +
+    '<button class="btn gold" style="width:100%;margin-top:14px">Enviar</button></form><div id="rlist"></div>');
+  if (backend.name !== 'supabase' || !sb) return;
+  const r = await sb.from('bug_reports').select('id,body,status,reply,created_at').order('created_at', {ascending:false}).limit(10);
+  const el = $('#rlist'); if (!el || r.error || !r.data || !r.data.length) return;
+  el.innerHTML = '<h3 style="margin:22px 0 8px">Os meus relatos</h3>' + r.data.map(x => '<div class="card pad" style="margin-bottom:8px"><div class="row sm"><b style="flex:1">' + new Date(x.created_at).toLocaleDateString('pt-PT', {day:'numeric', month:'short'}) + '</b><span class="' + (x.status === 'resolvido' ? 'gold' : 'dim') + '">' + esc(x.status === 'novo' ? 'Recebido' : x.status === 'a ver' ? 'A ver' : x.status === 'resolvido' ? 'Resolvido ✓' : 'Não é erro') + '</span></div><p class="sm" style="margin:6px 0 0">' + esc(x.body.slice(0, 220)) + '</p>' + (x.reply ? '<p class="sm dim" style="margin:6px 0 0">Resposta: ' + esc(x.reply) + '</p>' : '') + '</div>').join(''); }
+async function reportImg(file){
+  if (!file || !/^image\//.test(file.type) || file.size > 20e6) throw new Error('Escolha uma imagem até 20 MB.');
+  const url = URL.createObjectURL(file), img = new Image();
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Imagem inválida.')); img.src = url; });
+  const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+  let q = .75, d = c.toDataURL('image/jpeg', q); while (d.length > 440000 && q > .3) { q -= .15; d = c.toDataURL('image/jpeg', q); } return d.length > 440000 ? null : d; }
+async function sendReport(){
+  const body = ($('#rb').value || '').trim(); if (body.length < 3) { toast('Descreva o problema em poucas palavras.'); return; }
+  if (backend.name !== 'supabase' || !sb || !ME) { closeSheet(); toast('Obrigado! (No modo demonstração o relato não é enviado.)'); return; }
+  const meta = document.querySelector('meta[name=ld-web]'), ver = 'web ' + (meta ? meta.content : '?') + (A ? ' · android' : '');
+  const r = await sb.from('bug_reports').insert({user_id:ME.id, body:body.slice(0, 4000), screen:(location.hash.slice(1) || 'inicio').slice(0, 40), app_version:ver.slice(0, 40), device:navigator.userAgent.slice(0, 200), image:repImg});
+  if (r.error) { toast(/Demasiados/.test(r.error.message) ? 'Já enviou muitos relatos hoje. Tente amanhã.' : 'Não foi possível enviar. Tente outra vez.'); return; }
+  repImg = null; closeSheet(); toast('Obrigado! Vamos ver isto.'); }
 function deleteSheet(){ openSheet('<h2>Apagar a minha conta</h2><p class="dim">Isto apaga para sempre a sua conta e tudo o que está nela: perfil, foto, estante, críticas, páginas lidas, conquistas, gostos, comentários e quem segue. Não dá para desfazer.</p>' +
   '<form id="delform"><label class="f" for="delc">Para confirmar, escreva APAGAR</label><input class="in" id="delc" autocomplete="off" autocapitalize="characters" spellcheck="false" required>' +
   '<button class="btn danger" style="width:100%;margin-top:16px">' + ic('trash') + 'Apagar a conta para sempre</button><button type="button" class="btn ghost" style="width:100%;margin-top:8px" data-act="close">Cancelar</button></form>'); }
@@ -2434,7 +2461,7 @@ function trialUsed(){ return !!(ME && plusRow(ME.id)); }
 function plusBadge(u){ return isPlus(u) ? ' <span class="plusb" title="Leitura Diária Plus">Plus</span>' : ''; }
 function plusUntil(){ const p = plusRow(ME.id) || {}; return p.plan === 'lifetime' ? 'para sempre' : 'até ' + new Date(p.until).toLocaleDateString('pt-PT', {day:'numeric', month:'long'}); }
 function needPlus(why){ if (isPlus(ME.id)) return false; plusSheet(why); return true; }
-const PLANS = [['yearly','Anual','7,99 €','por ano · 0,67 €/mês','Poupe 33%'],['monthly','Mensal','0,99 €','por mês',''],['lifetime','Para sempre','14,99 €','pagamento único','']];
+const PLANS = [['yearly','Anual','12,99 €','por ano · 1,08 €/mês','Poupe 45%'],['monthly','Mensal','1,99 €','por mês',''],['lifetime','Para sempre','29,99 €','pagamento único','']];
 const PLUS_FEATS_OLD = [['spark','Retrospetiva do ano animada','A sua história de leitura, pronta para partilhar'],['people','Clubes de leitura','Crie clubes privados; os amigos entram grátis'],['quote','Citações e notas','Guarde frases e partilhe-as em cartões bonitos'],['chart','Estatísticas avançadas','Ritmo, previsões e comparação entre anos'],['crown','Selo, moldura e cores','Destaque dourado no perfil e cores para a app'],['target','Meta de páginas por dia','Um objetivo diário para criar o hábito']];
 const PLUS_FEATS = [['rose','Identidade literária','Responda a um questionário e mostre no perfil que tipo de leitor é'],['spark','Retrospetiva do ano completa','A sua história de leitura em ecrãs animados e uma imagem para partilhar'],['chart','Mapa de leitura e estatísticas','Todos os dias em que leu, ritmo, previsão de fim e comparação entre anos'],['people','Criar clubes de leitura','Clubes privados com conversa; os amigos entram grátis com o código'],['quote','Citações e cartões','Guarde frases dos livros e partilhe-as em imagens bonitas'],['target','Meta de páginas por dia','Uma barra no Início mostra quanto já leu hoje e quanto falta'],['globe','Traduzir sinopses sem limite','Sinopses em inglês traduzidas para português de Portugal (sem o Plus são 5 por mês)'],['crown','Cores, fundos e selo dourado','5 cores e 6 fundos para a app, selo Plus e moldura dourada no perfil'],['star','Desafios temáticos','10 desafios novos por ano: clássicos, tijolos com mais de 500 páginas, autores de língua portuguesa e mais'],['heart','Apoia a Leitura Diária','Ajuda a manter a app sem anúncios e a crescer com novidades']];
 const PLUS_CMP = [['Retrospetiva do ano','2 ecrãs','Completa'],['Identidade literária no perfil','—','✓'],['Mapa de leitura e estatísticas avançadas','—','✓'],['Clubes de leitura','Entrar','Criar'],['Citações e cartões para partilhar','—','✓'],['Meta de páginas por dia','—','✓'],['Cores, fundos da app e selo dourado','—','✓'],['Desafios temáticos do ano','—','✓'],['Traduzir sinopses','5 por mês','Sem limite']];
@@ -2450,18 +2477,18 @@ function settingsSheet(){ if (!ME) return; const on = isPlus(ME.id);
     '<h3 style="margin:22px 0 8px">Privacidade</h3><div class="card pad">' + ([['reading_private','O que estou a ler','Outras pessoas veem os livros que está a ler agora. Desligue para mostrar só quando terminar.'],['likes_off','Gostos','Outras pessoas podem pôr gosto nas suas atividades.'],['comments_off','Comentários','Outras pessoas podem comentar as suas atividades.']].map(([k, t, d], i) => '<div class="row"' + (i ? ' style="margin-top:14px"' : '') + '><div style="flex:1"><b>' + t + '</b><div class="sm dim">' + d + '</div></div><button class="switch" role="switch" data-act="priv" data-v="' + k + '" aria-checked="' + !ME[k] + '" aria-label="' + t + '"><i aria-hidden="true"></i></button></div>').join('') + '<p class="sm dim" style="margin:14px 0 0">A sua lista «Quero ler» é só sua: mais ninguém a vê.</p>') + '</div>' +
     '<h3 style="margin:22px 0 8px">Conta e dados</h3><div class="card list">' +
     (backend.name === 'supabase' ? '' : '<button class="li" data-act="supabase">' + ic('cloud') + '<div style="flex:1"><b>Ligar ao Supabase</b><div class="sm dim">Contas reais, feed partilhado e dados na nuvem</div></div></button>') +
-    '<button class="li" data-act="privacy">' + ic('shield') + '<div style="flex:1"><b>Política de privacidade</b><div class="sm dim">Que dados guardamos e porquê</div></div></button>' +
+    '<button class="li" data-act="bugreport">' + ic('chat') + '<div style="flex:1"><b>Reportar um problema</b><div class="sm dim">Algo não funciona? Conte-nos e nós resolvemos</div></div></button>' + '<button class="li" data-act="privacy">' + ic('shield') + '<div style="flex:1"><b>Política de privacidade</b><div class="sm dim">Que dados guardamos e porquê</div></div></button>' +
     '<button class="li" data-act="terms">' + ic('book') + '<div style="flex:1"><b>Termos de utilização</b><div class="sm dim">As regras da comunidade</div></div></button>' +
     '<button class="li danger-li" data-act="delaccount">' + ic('trash') + '<div style="flex:1"><b>Apagar a minha conta</b><div class="sm dim">Apaga para sempre a conta e todos os dados</div></div></button></div>' +
     '<button class="btn ' + (on ? 'ghost' : 'gold') + '" style="width:100%;margin-top:16px" data-act="plusopen">' + (on ? 'O meu Plus' : 'Ver o Plus') + '</button></div>'); }
 function plusSheet(why){
   const on = isPlus(ME.id), p = plusRow(ME.id) || {};
   const TOP = ['Retrospetiva do ano completa','Mapa de leitura e estatísticas avançadas','Desafios temáticos todos os anos','Traduzir sinopses sem limite','Criar clubes de leitura com amigos','Identidade literária, cores e fundos'];
-  const plans = (on && p.plan !== 'trial' && p.plan !== 'convite') ? '' : '<div class="plans" role="radiogroup" aria-label="Planos">' + PLANS.map(([k, n, pr, sb, tag]) => '<button type="button" role="radio" class="plan" data-act="plan" data-v="' + k + '" aria-checked="' + (plusPlan === k) + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + n + '</b><span class="pp">' + pr + '</span><small>' + sb + '</small></button>').join('') + '</div>';
+  const plans = (on && p.plan !== 'trial' && p.plan !== 'convite') ? '' : '<p class="note" style="text-align:center;margin:14px 0 6px"><b>Preço de lançamento</b>: quem assinar agora mantém este preço.</p><div class="plans" role="radiogroup" aria-label="Planos">' + PLANS.map(([k, n, pr, sb, tag]) => '<button type="button" role="radio" class="plan" data-act="plan" data-v="' + k + '" aria-checked="' + (plusPlan === k) + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + n + '</b><span class="pp">' + pr + '</span><small>' + sb + '</small></button>').join('') + '</div>';
   const cta = !trialUsed() ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plustrial">Experimentar 3 dias grátis</button><p class="note" style="text-align:center">Sem cartão e sem cobranças: ao fim de 3 dias o Plus desliga-se sozinho, a não ser que escolha um plano.</p>'
     : (plans ? '<button class="btn gold" style="width:100%;margin-top:16px" data-act="plusbuy">' + (on ? 'Continuar com o Plus' : 'Assinar o Plus') + '</button><p class="note" style="text-align:center">Pagamento seguro pela Google Play. Cancele quando quiser, nas definições da Google Play.</p>' : '');
   openSheet('<div class="plushero"><span class="plusb lg">Plus</span><h2 style="hyphens:manual">' + (on ? 'Leitura Diária Plus' : 'Tire mais da leitura') + '</h2><p class="dim">' + esc(why || (on ? 'O Plus está ativo ' + plusUntil() + '. Obrigado por apoiar a Leitura Diária!' : 'Tudo o que precisa para criar o hábito, perceber o que lê e ler com os amigos.')) + '</p></div>' +
-    (on ? plusPanel() : '<ul class="pcheck">' + TOP.map(t => '<li>' + ic('check', 3) + '<span>' + t + '</span></li>').join('') + '</ul>' + plans + cta) +
+    (on ? plusPanel() : (trialUsed() ? '<div class="card pad" style="margin:14px 0 0;border-color:var(--gold, #c9a227)"><b>Tudo o que guardou continua à sua espera</b><div class="sm dim" style="margin-top:4px">As citações, os clubes, a identidade literária, as cores e a meta diária ficaram guardados na sua conta. Ao assinar, volta tudo como estava, em qualquer telemóvel.</div></div>' : '') + '<ul class="pcheck">' + TOP.map(t => '<li>' + ic('check', 3) + '<span>' + t + '</span></li>').join('') + '</ul>' + plans + cta) +
     '<h3 style="margin:26px 0 4px">' + (on ? 'O que o Plus lhe dá' : 'Tudo o que inclui') + '</h3><div class="pfeats">' + PLUS_FEATS.map(([i, t, d]) => '<div class="pfeat"><span class="medal">' + ic(i) + '</span><div><b>' + t + '</b><small>' + d + '</small></div></div>').join('') + '</div>' +
     '<p class="sm dim" style="margin:18px 0 0">A estante, o desafio do ano, as conquistas, as críticas e os números continuam sempre grátis.</p>' +
     (on ? plans + cta : '') +
@@ -2692,7 +2719,7 @@ function render(){ if ($('#sheet.on .setsheet')) setTimeout(settingsSheet, 0);
 function go(){ const h = location.hash.slice(1); route = TABS.some(t => t[0] === h) ? h : 'inicio'; closeSheet(); render(); }
 /* Idioma: português (padrão) ou inglês. A tradução é feita no ecrã, frase a frase, sem tocar nos títulos e sinopses dos livros. */
 const EN = {
-'Leitura Diária Plus':'Leitura Diária Plus','Experimentar 3 dias grátis':'Try 3 days free','Assinar o Plus':'Subscribe to Plus','Continuar com o Plus':'Keep Plus','Anual':'Yearly','Mensal':'Monthly','Para sempre':'Lifetime','por mês':'per month','pagamento único':'one-time payment','por ano · 0,67 €/mês':'per year · €0.67/month','Poupe 33%':'Save 33%',
+'Leitura Diária Plus':'Leitura Diária Plus','Experimentar 3 dias grátis':'Try 3 days free','Assinar o Plus':'Subscribe to Plus','Continuar com o Plus':'Keep Plus','Anual':'Yearly','Mensal':'Monthly','Para sempre':'Lifetime','por mês':'per month','pagamento único':'one-time payment','por ano · 1,08 €/mês':'per year · €1.08/month','Poupe 45%':'Save 45%','Reportar um problema':'Report a problem','Algo não funciona? Conte-nos e nós resolvemos':'Something not working? Tell us and we will fix it','Juntar captura de ecrã':'Attach a screenshot','Enviar':'Send','Os meus relatos':'My reports','Recebido':'Received','A ver':'Looking into it','Resolvido ✓':'Fixed ✓','Não é erro':'Not a bug','Obrigado! Vamos ver isto.':'Thanks! We will look into it.','Tudo o que guardou continua à sua espera':'Everything you saved is still waiting for you','As citações, os clubes, a identidade literária, as cores e a meta diária ficaram guardados na sua conta. Ao assinar, volta tudo como estava, em qualquer telemóvel.':'Your quotes, clubs, reading identity, colours and daily goal are saved to your account. Subscribe and everything comes back, on any phone.','Preço de lançamento':'Launch price',': quem assinar agora mantém este preço.':': subscribe now and keep this price.',
 'Retrospetiva do ano animada':'Animated year in review','A sua história de leitura, pronta para partilhar':'Your reading story, ready to share','Clubes de leitura':'Book clubs','Crie clubes privados; os amigos entram grátis':'Create private clubs; friends join free','Citações e notas':'Quotes and notes','Guarde frases e partilhe-as em cartões bonitos':'Save quotes and share them as beautiful cards','Estatísticas avançadas':'Advanced stats','Ritmo, previsões e comparação entre anos':'Pace, forecasts and year-over-year comparison','Selo, moldura e cores':'Badge, frame and colours','Destaque dourado no perfil e cores para a app':'Gold profile highlight and app colours','Meta de páginas por dia':'Daily page goal','Um objetivo diário para criar o hábito':'A daily target to build the habit',
 'Leia mais, perceba melhor os seus hábitos e leia com os amigos.':'Read more, understand your habits and read with friends.','Sem cartão e sem cobranças: ao fim de 3 dias o Plus desliga-se sozinho, a não ser que escolha um plano.':'No card and no charges: after 3 days Plus switches off by itself unless you pick a plan.','Pagamento seguro pela Google Play. Pode cancelar quando quiser.':'Secure payment through Google Play. Cancel anytime.',
 'Experimente o Plus':'Try Plus','Leitura Diária Plus ativo':'Leitura Diária Plus active','Vantagens':'Benefits','Ver':'See','Cor da app':'App colour','Âmbar':'Amber','Esmeralda':'Emerald','Rubi':'Ruby','Lavanda':'Lavender',
@@ -2779,6 +2806,7 @@ const EN = {
 'Quem segue':'Following','Conta':'Account','Português':'Português','English':'English','Idioma alterado.':'Language changed.'
 };
 const EN_RX = [
+ [/^(\d+)% parecido$/, (m, n) => n + '% similar'],
  [/^(\d+) livros?$/, (m, n) => n + (n === '1' ? ' book' : ' books')],
  [/^(\d+) páginas?$/, (m, n) => n + (n === '1' ? ' page' : ' pages')],
  [/^Desafio (\d{4})$/, 'Challenge $1'],
@@ -2798,7 +2826,7 @@ Object.assign(EN, {'Livros':'Books','Partilhar livro':'Share book','Livrarias em
 'Cada amigo que instalar a app e criar conta com o seu código conta para as recompensas. Com 20 amigos ganha um código de desconto num livro.':'Every friend who installs the app and signs up with your code counts towards the rewards. With 20 friends you get a discount code for a book.',
 'Embaixador':'Ambassador','Moldura dourada à volta do seu avatar, em todo o lado':'A golden frame around your avatar, everywhere','4 cores exclusivas para o perfil':'4 exclusive profile colours','Título «Lenda» no perfil e no cartão partilhado':'«Legend» title on your profile and shared card',
 'Em modo local cada conta fica só no telemóvel onde foi criada, por isso os convites de amigos noutros telemóveis só contam com as contas online (Supabase) ligadas.':'In local mode each account stays only on the phone where it was created, so invites from friends on other phones only count with online (Supabase) accounts.',
-'Ver livro':'See book','continuação da série':'next in the series','Top 20 do momento':'Top 20 right now','com base nos seus gostos':'based on your taste','Ficção e literatura':'Fiction and literature','Ficção infantil':"Children's fiction",'Ficção histórica':'Historical fiction','Negócios e finanças pessoais':'Business and personal finance','Título, autor ou ISBN. Em português ou em inglês. Procura em milhões de livros da Apple Books, Google Books e Open Library.':'Title, author or ISBN. In Portuguese or English. Searches millions of books from Apple Books, Google Books and Open Library.','Os leitores Ana, Rui, Marta, Tiago, Inês e Lucas são perfis de exemplo, para ver a app com vida. Com o Supabase ligado aparecem os leitores reais.':'Ana, Rui, Marta, Tiago, Inês and Lucas are sample profiles, to show the app in action. With Supabase connected, real readers appear.'});
+'Ver livro':'See book','continuação da série':'next in the series','Top 20 do momento':'Top 20 right now','Recomendados':'Recommended','com base nos seus gostos':'based on your taste','Ficção e literatura':'Fiction and literature','Ficção infantil':"Children's fiction",'Ficção histórica':'Historical fiction','Negócios e finanças pessoais':'Business and personal finance','Título, autor ou ISBN. Em português ou em inglês. Procura em milhões de livros da Apple Books, Google Books e Open Library.':'Title, author or ISBN. In Portuguese or English. Searches millions of books from Apple Books, Google Books and Open Library.','Os leitores Ana, Rui, Marta, Tiago, Inês e Lucas são perfis de exemplo, para ver a app com vida. Com o Supabase ligado aparecem os leitores reais.':'Ana, Rui, Marta, Tiago, Inês and Lucas are sample profiles, to show the app in action. With Supabase connected, real readers appear.'});
 EN_RX.push(
  [/^(d{4}) · (d+) páginas$/, '$1 · $2 pages'], [/^(d+) amigos?$/, (m, n) => n + (n === '1' ? ' friend' : ' friends')], [/^(d+) de (d+) amigos$/, '$1 of $2 friends'],
  [/^Página (\d+) de (\d+)$/, 'Page $1 of $2'], [/^Faltam (\d+) livros? para a meta$/, (m, n) => n + (n === '1' ? ' book' : ' books') + ' left to reach the goal'],
@@ -2844,6 +2872,7 @@ document.addEventListener('click', async e => {
     case 'close': closeSheet(); break;
     case 'book': { const b = book(id) || remote[id]; if (b) bookSheet(id); break; }
     case 'person': personSheet(id); break;
+      case 'pchip': if (v === 'lidos') { ui.shelf = 'lido'; location.hash = 'estante'; } else if (v === 'fr' || v === 'fw') peopleSheet(v); else { ui.bdOpen = true; render(); requestAnimationFrame(() => { const h = [...document.querySelectorAll('#app .sec h2')].find(x => x.textContent === 'Conquistas'); if (h) h.scrollIntoView({behavior:'smooth', block:'start'}); }); } break;
     case 'notifs': notifSheet(); break;
     case 'import': importSheet(); break;
     case 'importpaste': { const t = ($('#impt') || {}).value || ''; if (!t.trim()) { toast('Cole primeiro o conteúdo do ficheiro.'); break; } el.disabled = true; el.textContent = 'A importar…'; await runImport(t); break; }
@@ -2907,7 +2936,7 @@ document.addEventListener('click', async e => {
     case 'untranslate': { const b = book(openBookId) || remote[openBookId]; if (b) { b.trOn = false; const x = $('#syn'); if (x) x.innerHTML = synopsis(b); } break; }
     case 'synmore': { const sn = el.closest('.syn'); const open = sn.classList.toggle('open'); el.textContent = open ? 'Ler menos' : 'Ler mais'; break; }
     case 'cats': catSheet(); break;
-    case 'lang': { if (lang() === v) break; prefs().lang = v; saveDevice(); document.documentElement.lang = v; render(); toast(v === 'en' ? 'Language changed.' : 'Idioma alterado.'); break; }
+    case 'lang': { if (lang() === v) break; prefs().lang = v; Object.keys(catState).forEach(k => delete catState[k]); Object.keys(appleCache).forEach(k => delete appleCache[k]); saveDevice(); document.documentElement.lang = v; render(); toast(v === 'en' ? 'Language changed.' : 'Idioma alterado.'); break; }
     case 'look': prefs().look = v; saveDevice(); render(); toast(v === 'classico' ? 'Aspeto clássico ativado.' : 'Aspeto 3D ativado.'); break;
     case 'share': if (v === 'perfil' || !id) shareProfile(); else { const b = book(id); if (b) shareBook(b); } break;
     case 'sharekind': shareSheet(v); break;
@@ -2934,6 +2963,7 @@ document.addEventListener('click', async e => {
       else o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } catch (x) { o.textContent = 'Não foi possível ativar. Tente mais tarde.'; } el.disabled = false; break; }
     case 'privacy': case 'terms': { const u = SITE + (act === 'privacy' ? '/privacidade.html' : '/termos.html'); if (!openUrl(u) && !window.open(u, '_blank')) location.href = u; break; }
     case 'delaccount': deleteSheet(); break;
+      case 'bugreport': reportSheet(); break;
     case 'unlink': D.config = {url:'', key:''}; saveDevice(); toast('Modo local. A reiniciar…'); setTimeout(() => location.reload(), 700); break;
     case 'logout': await backend.signOut(); closeSheet(); location.hash = ''; render(); break;
     case 'authtab': ui.authTab = v; ui.authErr = ''; render(); break;
@@ -2961,9 +2991,11 @@ addEventListener('change', async e => {
   if (e.target.id === 'rhour') { prefs().hour = +e.target.value; prefs().last = ''; saveDevice(); toast('Lembrete às ' + e.target.value + 'h.'); }
   if (e.target.id === 'impf' && e.target.files && e.target.files[0]) { const f = e.target.files[0]; if (f.size > 8e6) { toast('O ficheiro é demasiado grande.'); return; } toast('A importar…'); f.text().then(runImport).catch(() => toast('Não foi possível ler o ficheiro.')); return; }
   if (e.target.id === 'year') { ui.year = +e.target.value; render(); }
+  if (e.target.id === 'rimg' && e.target.files && e.target.files[0]) { const pv = $('#rprev'); if (pv) pv.textContent = 'A preparar a imagem…'; reportImg(e.target.files[0]).then(d => { repImg = d; if (pv) pv.textContent = d ? 'Captura de ecrã junta ✓' : 'A imagem é demasiado grande.'; }).catch(er => { repImg = null; if (pv) pv.textContent = er.message; }); return; }
 });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
+  if (f.id === 'rform') { const bt = f.querySelector('button.gold'); if (bt) bt.disabled = true; await sendReport(); if (bt) bt.disabled = false; return; }
   if (f.id === 'sform') { ui.q = $('#q').value; ui.genre = ''; runSearch(); }
   if (f.id === 'npform') { f.querySelectorAll('input[data-id]').forEach(i => { const n = +i.value; if (n > 0) { setPagesTotal(i.dataset.id, n); const b = book(i.dataset.id); if (b && !(b.origPages > 0)) put('books', Object.assign({}, b, {pages:b.pages})); } }); closeSheet(); render(); toast('Páginas guardadas.'); return; }
   if (f.id === 'pform') { const id = f.dataset.id, close = f.dataset.close, pt = +(($('#pt') || {}).value || 0); if (pt > 0 && book(id) && pt !== book(id).pages) setPagesTotal(id, pt); if (close) closeSheet(); setProgress(id, +$('#pg').value || 0); }
