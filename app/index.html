@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="113">
+<meta name="ld-web" content="114">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1600,7 +1600,8 @@ function fillMine(){ if (!ME) return; fillData(shelfOf(ME.id).map(s => book(s.bo
    o topo do ecrã afasta-se devagar ao rolar. Quem pediu menos movimento no telemóvel não vê nada disto. */
 // estado guardado em window: o primeiro desenho do ecrã acontece antes de o script chegar aqui
 function fxLib(){ if (window.__fxLoad) return window.__fxLoad; const add = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-  return window.__fxLoad = add('vendor/gsap.min.js').then(() => add('vendor/ScrollTrigger.min.js')).then(() => { gsap.registerPlugin(ScrollTrigger); return true; }).catch(() => false); }
+  const any = f => add('vendor/' + f).catch(() => add('https://leituradiaria.github.io/app/vendor/' + f)); // apps instaladas antes da 9.3 não trazem estes ficheiros: vão buscá-los ao site
+  return window.__fxLoad = any('gsap.min.js').then(() => any('ScrollTrigger.min.js')).then(() => { gsap.registerPlugin(ScrollTrigger); return true; }).catch(() => false); }
 function fxRun(keep){ if (keep) return; fxLib().then(ok => { if (!ok) return; requestAnimationFrame(() => {
   ScrollTrigger.getAll().forEach(t => t.kill()); gsap.killTweensOf('#app *');
   const mm = gsap.matchMedia(); mm.add('(prefers-reduced-motion: no-preference)', () => {
