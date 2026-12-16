@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="122">
+<meta name="ld-web" content="123">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -2297,7 +2297,7 @@ let repImg = null;
 async function reportSheet(){ repImg = null;
   openSheet('<h2>Reportar um problema</h2><p class="dim">Conte o que aconteceu e o que estava a fazer. Juntamos automaticamente a versão da app e o ecrã onde estava, sem dados privados.</p>' +
     '<form id="repform"><textarea class="in" id="repb" rows="5" minlength="3" maxlength="4000" required placeholder="Ex.: Ao abrir um livro no Explorar, a capa não aparece." aria-label="Descrição do problema"></textarea>' +
-    '<label class="btn ghost sm" style="margin-top:10px;display:inline-flex;gap:8px;align-items:center;min-height:44px">' + ic('camera') + ' Juntar captura de ecrã<input type="file" id="rimg" accept="image/*" hidden></label><div id="rprev" class="sm dim" style="margin-top:6px"></div>' +
+    '<label class="btn ghost sm" style="margin-top:10px;display:inline-flex;gap:8px;align-items:center;min-height:44px">' + ic('camera') + ' Juntar captura de ecrã<input type="file" id="rimg" accept="image/*" hidden></label><div id="rprev" class="sm dim" style="margin-top:6px">Só são aceites capturas de ecrã deste telemóvel (não fotos nem outros ficheiros).</div>' +
     '<button class="btn gold" style="width:100%;margin-top:14px">Enviar</button></form><div id="rlist"></div>');
   if (backend.name !== 'supabase' || !coverSb) return;
   const r = await coverSb.from('bug_reports').select('id,body,status,reply,created_at').order('created_at', {ascending:false}).limit(10);
@@ -2307,6 +2307,9 @@ async function reportImg(file){
   if (!file || !/^image\//.test(file.type) || file.size > 20e6) throw new Error('Escolha uma imagem até 20 MB.');
   const url = URL.createObjectURL(file), img = new Image();
   await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Imagem inválida.')); img.src = url; });
+  // Só capturas de ecrã: a proporção tem de ser a do ecrã deste aparelho (fotos da câmara são 4:3 ou 16:9). A imagem é redesenhada num canvas, por isso o ficheiro original nunca é enviado.
+  const ar = img.naturalWidth / img.naturalHeight, sr = screen.width / screen.height, near = a => Math.abs(ar / a - 1) < 0.04;
+  if (!near(sr) && !near(1 / sr)) { URL.revokeObjectURL(url); throw new Error('Só pode juntar uma captura de ecrã deste telemóvel.'); }
   const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
   let q = .75, d = c.toDataURL('image/jpeg', q); while (d.length > 440000 && q > .3) { q -= .15; d = c.toDataURL('image/jpeg', q); } return d.length > 440000 ? null : d; }
@@ -2512,6 +2515,7 @@ async function plusTrial(){
 function plusBuy(){ if (A && A.buyPlus) { A.buyPlus(plusPlan); return; } toast('As compras chegam com a versão da Google Play. Fique atento!'); }
 window.__ldPlus = row => { if (!ME || !row) return; D.plus = (D.plus || []).filter(p => p.user_id !== ME.id).concat(Object.assign({user_id:ME.id}, row)); saveDevice(); closeSheet(); render(); toast('Bem-vindo ao Leitura Diária Plus!'); };
 function plusCard(){ const on = isPlus(ME.id);
+  if (on) return '';
   return '<section class="sec card pad pluscard"><div class="row" style="gap:12px"><span class="plusb lg">Plus</span><div style="flex:1"><b>' + (on ? 'Leitura Diária Plus ativo' : 'Experimente o Plus') + '</b><div class="sm dim">' + (on ? 'Ativo ' + plusUntil() + '. Identidade literária, cores, fundos e mais.' : trialUsed() ? 'Identidade literária, retrospetiva completa, mapa de leitura e mais.' : '3 dias grátis: identidade literária, retrospetiva completa e mais.') + '</div></div><button class="btn sm ' + (on ? 'ghost' : 'gold') + '" data-act="plusopen">Ver mais</button></div></section>'; }
 const TINTS = [['','Âmbar','#e8b45c'],['esmeralda','Esmeralda','#6cc3a0'],['rubi','Rubi','#e8737a'],['lavanda','Lavanda','#b9a3f0'],['oceano','Oceano','#7cb8ee']];
 const BGLIST = [['','Café','#2a1d10','#120c07'],['noite','Noite','#1c2540','#080b16'],['floresta','Floresta','#1b2d23','#07100b'],['vinho','Vinho','#341a23','#10060a'],['grafite','Grafite','#2a2c30','#0a0b0c'],['aurora','Aurora','#16404a','#2a1850']];
@@ -2901,6 +2905,8 @@ EN_RX.push([/^(\d+) mil livros$/, '$1k books'], [/^(\d+) amigos? convidados?$/, 
 'A ler ou já leram':'Reading or have read','A ver em que lojas este livro está à venda…':'Checking which shops sell this book…','Não encontrámos este livro à venda nas lojas portuguesas.':"We couldn't find this book for sale in Portuguese shops."});
 EN_RX.push([/^Mais de (.+)$/, 'More by $1']);Object.assign(EN, {'Meta de páginas por dia':'Daily page goal','Desligada · toque para definir':'Off · tap to set'}); EN_RX.push([/^(\d+) páginas? por dia · toque para mudar$/, (m, n) => n + (n === '1' ? ' page' : ' pages') + ' a day · tap to change'], [/^(\d+) características? no seu perfil · toque para editar$/, '$1 on your profile · tap to edit']);
 Object.assign(EN, {'Personalizar':'Customise','Cores e fundos da app':'App colours and backgrounds','Voltar às Definições':'Back to Settings'}); EN_RX.push([/^Cor (.+) · fundo (.+)$/, (m, a, b) => 'Colour ' + tr(a) + ' · background ' + tr(b)]);
+Object.assign(EN, {'Só pode juntar uma captura de ecrã deste telemóvel.':'You can only attach a screenshot from this phone.'});
+Object.assign(EN, {'Só são aceites capturas de ecrã deste telemóvel (não fotos nem outros ficheiros).':'Only screenshots from this phone are accepted (no photos or other files).'});
 const lang = () => (D.prefs || {}).lang === 'en' ? 'en' : 'pt';
 function tr(t){ if (lang() !== 'en' || !t) return t; const k = t.trim(); if (!k) return t; let v = EN[k];
   if (v == null) for (const [r, f] of EN_RX) if (r.test(k)) { v = k.replace(r, f); break; }
