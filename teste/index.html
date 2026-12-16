@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="123">
+<meta name="ld-web" content="124">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -581,6 +581,14 @@ button.idc[aria-pressed="false"]{opacity:.55;filter:saturate(.4)}button.idc[aria
 .bd .got{top:6px;left:34px;right:auto;width:18px;height:18px}
 .bd small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 :root .search .btn.ghost,:root[data-look] .search .btn.ghost{background:none!important;box-shadow:none!important;border:0!important;padding:0 8px}
+/* ===== 9.1: estilo plano (sem brilhos, sombras nem relevo) ===== */
+:root[data-look="3d"] .card,:root[data-look="3d"] .fcard,:root[data-look="3d"] .catbtn,:root[data-look="3d"] .catclear,:root[data-look="3d"] .catgrid button,:root[data-look="3d"] .ring,:root[data-look="3d"] .search{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);box-shadow:none}
+:root[data-look="3d"] .btn:not(.ghost):not(.line),:root[data-look="3d"] .btn:not(.ghost):not(.line):active{background:var(--accent);box-shadow:none;transform:none}
+:root[data-look="3d"] .btn:not(.ghost):not(.line):active{opacity:.85}
+:root[data-look="3d"] .btn.ghost{background:rgba(255,255,255,.07);border:0;box-shadow:none}
+.btn.gold{background:var(--accent);box-shadow:none}
+.bd:not(.off){box-shadow:none;background:rgba(var(--grgb,232,180,92),.1)}
+.bd:not(.off) .medal{box-shadow:none}
 </style>
 </head>
 <body>
