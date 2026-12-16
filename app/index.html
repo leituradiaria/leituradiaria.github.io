@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="120">
+<meta name="ld-web" content="121">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -2482,7 +2482,7 @@ function settingsSheet(){ if (!ME) return; const on = isPlus(ME.id);
       '<select id="rhour" class="in" style="width:auto;min-height:40px;padding:4px 8px" aria-label="Hora do lembrete">' + [7,8,12,13,18,19,20,21,22,23].map(h => '<option value="' + h + '"' + (prefs().hour === h ? ' selected' : '') + '>' + h + 'h</option>').join('') + '</select>' +
       '<button class="switch" role="switch" data-act="remind" aria-checked="' + !!prefs().remind + '" aria-label="Lembrete diário"><i aria-hidden="true"></i></button></div>' +
       '<div class="row" style="margin-top:14px;gap:10px"><b style="flex:1">Idioma</b><div class="seg mini" data-notr>' + [['pt','PT'],['en','EN']].map(([k, t]) => '<button class="' + (lang() === k ? 'on' : '') + '" data-act="lang" data-v="' + k + '" aria-pressed="' + (lang() === k) + '" aria-label="' + (k === 'pt' ? 'Português' : 'English') + '">' + t + '</button>').join('') + '</div></div></div>' +
-    '<h3 style="margin:22px 0 8px">Aparência' + (on ? '' : ' <span class="plusb">Plus</span>') + '</h3><div class="card pad">' + lookPanel() + '</div>' + plusPanel() +
+    plusPanel() +
     '<h3 style="margin:22px 0 8px">Privacidade</h3><div class="card pad">' + ([['reading_private','O que estou a ler','Outras pessoas veem os livros que está a ler agora. Desligue para mostrar só quando terminar.'],['likes_off','Gostos','Outras pessoas podem pôr gosto nas suas atividades.'],['comments_off','Comentários','Outras pessoas podem comentar as suas atividades.']].map(([k, t, d], i) => '<div class="row"' + (i ? ' style="margin-top:14px"' : '') + '><div style="flex:1"><b>' + t + '</b><div class="sm dim">' + d + '</div></div><button class="switch" role="switch" data-act="priv" data-v="' + k + '" aria-checked="' + !ME[k] + '" aria-label="' + t + '"><i aria-hidden="true"></i></button></div>').join('') + '<p class="sm dim" style="margin:14px 0 0">A sua lista «Quero ler» é só sua: mais ninguém a vê.</p>') + '</div>' +
     '<h3 style="margin:22px 0 8px">Conta e dados</h3><div class="card list">' +
     (backend.name === 'supabase' ? '' : '<button class="li" data-act="supabase">' + ic('cloud') + '<div style="flex:1"><b>Ligar ao Supabase</b><div class="sm dim">Contas reais, feed partilhado e dados na nuvem</div></div></button>') +
@@ -2516,8 +2516,10 @@ function plusCard(){ const on = isPlus(ME.id);
 const TINTS = [['','Âmbar','#e8b45c'],['esmeralda','Esmeralda','#6cc3a0'],['rubi','Rubi','#e8737a'],['lavanda','Lavanda','#b9a3f0'],['oceano','Oceano','#7cb8ee']];
 const BGLIST = [['','Café','#2a1d10','#120c07'],['noite','Noite','#1c2540','#080b16'],['floresta','Floresta','#1b2d23','#07100b'],['vinho','Vinho','#341a23','#10060a'],['grafite','Grafite','#2a2c30','#0a0b0c'],['aurora','Aurora','#16404a','#2a1850']];
 function plusPanel(){ const n = identityOf(ME).length, on = isPlus(ME.id), pd = +prefs().pday || 0;
-  return '<div class="pset">' +
-    '<button class="card li" style="width:100%;text-align:left" data-act="' + (on ? 'goal' : 'plusopen') + '"><span class="medal">' + ic('book') + '</span><div style="flex:1"><b>Meta de páginas por dia</b><div class="sm dim">' + (on && pd ? plural(pd, 'página', 'páginas') + ' por dia · toque para mudar' : 'Desligada · toque para definir') + '</div></div>' + ic('chev') + '</button>' +
+  const tn = {'':'Âmbar',esmeralda:'Esmeralda',rubi:'Rubi',lavanda:'Lavanda',oceano:'Oceano'}[prefs().tint || ''] || 'Âmbar', bn = (BGLIST.find(x => x[0] === (prefs().bg || '')) || BGLIST[0])[1];
+  return '<div class="pset"><h3 style="margin:22px 0 8px">Personalizar' + (on ? '' : ' <span class="plusb">Plus</span>') + '</h3>' +
+    '<button class="card li" style="width:100%;text-align:left" data-act="look"><span class="medal">' + ic('crown') + '</span><div style="flex:1"><b>Aparência</b><div class="sm dim">' + (on ? 'Cor ' + tn + ' · fundo ' + bn : 'Cores e fundos da app') + '</div></div>' + ic('chev') + '</button>' +
+    '<button class="card li" style="width:100%;text-align:left;margin-top:10px" data-act="' + (on ? 'goal' : 'plusopen') + '"><span class="medal">' + ic('book') + '</span><div style="flex:1"><b>Meta de páginas por dia</b><div class="sm dim">' + (on && pd ? plural(pd, 'página', 'páginas') + ' por dia · toque para mudar' : 'Desligada · toque para definir') + '</div></div>' + ic('chev') + '</button>' +
     '<button class="card li" style="width:100%;text-align:left;margin-top:10px" data-act="' + (n ? 'idedit' : 'idstart') + '"><span class="medal">' + ic('rose') + '</span><div style="flex:1"><b>Identidade literária</b><div class="sm dim">' + (n ? plural(n, 'característica', 'características') + ' no seu perfil · toque para editar' : 'Responda a 10 perguntas e mostre no perfil o leitor que é') + '</div></div>' + ic('chev') + '</button></div>'; }
 // Aparência (Plus): vive nas Definições; sem Plus, tocar numa opção abre o Plus.
 function lookPanel(){
@@ -2898,6 +2900,7 @@ EN_RX.push([/^(\d+) mil livros$/, '$1k books'], [/^(\d+) amigos? convidados?$/, 
 'milhares de livros':'thousands of books','Livros parecidos':'Similar books','mesmos temas':'same themes','Continuação e série':'Sequel and series','pela ordem':'in order','A procurar a continuação e livros parecidos…':'Looking for the sequel and similar books…','Ainda não encontrámos sugestões para este livro.':"We haven't found suggestions for this book yet.",
 'A ler ou já leram':'Reading or have read','A ver em que lojas este livro está à venda…':'Checking which shops sell this book…','Não encontrámos este livro à venda nas lojas portuguesas.':"We couldn't find this book for sale in Portuguese shops."});
 EN_RX.push([/^Mais de (.+)$/, 'More by $1']);Object.assign(EN, {'Meta de páginas por dia':'Daily page goal','Desligada · toque para definir':'Off · tap to set'}); EN_RX.push([/^(\d+) páginas? por dia · toque para mudar$/, (m, n) => n + (n === '1' ? ' page' : ' pages') + ' a day · tap to change'], [/^(\d+) características? no seu perfil · toque para editar$/, '$1 on your profile · tap to edit']);
+Object.assign(EN, {'Personalizar':'Customise','Cores e fundos da app':'App colours and backgrounds','Voltar às Definições':'Back to Settings'}); EN_RX.push([/^Cor (.+) · fundo (.+)$/, (m, a, b) => 'Colour ' + tr(a) + ' · background ' + tr(b)]);
 const lang = () => (D.prefs || {}).lang === 'en' ? 'en' : 'pt';
 function tr(t){ if (lang() !== 'en' || !t) return t; const k = t.trim(); if (!k) return t; let v = EN[k];
   if (v == null) for (const [r, f] of EN_RX) if (r.test(k)) { v = k.replace(r, f); break; }
@@ -2942,6 +2945,7 @@ document.addEventListener('click', async e => {
     case 'addpg': { const i = $('#pg'); i.value = Math.min(+i.max || 99999, (+i.value || 0) + +v); break; }
     case 'goal': goalSheet(); break;
     case 'settings': settingsSheet(); break;
+    case 'look': openSheet('<h2>Aparência' + (isPlus(ME.id) ? '' : ' <span class="plusb">Plus</span>') + '</h2><div class="card pad" style="margin-top:12px">' + lookPanel() + '</div><button class="btn ghost sm" style="margin-top:16px" data-act="settings">Voltar às Definições</button>'); break;
     case 'plusrestore': if (A && A.restorePlus) A.restorePlus(); else { toast('A verificar…'); if (backend.pull && ME) { await backend.pull(ME.id).catch(() => {}); render(); } toast(isPlus(ME.id) ? 'O seu Plus está ativo.' : 'Não encontrámos nenhuma compra nesta conta.'); } break;
     case 'plusopen': plusSheet(PLUS_WHY[v]); break;
     case 'plan': plusPlan = v; document.querySelectorAll('.plan').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === v))); break;
