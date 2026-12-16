@@ -2297,7 +2297,7 @@ let repImg = null;
 async function reportSheet(){ repImg = null;
   openSheet('<h2>Reportar um problema</h2><p class="dim">Conte o que aconteceu e o que estava a fazer. Juntamos automaticamente a versão da app e o ecrã onde estava, sem dados privados.</p>' +
     '<form id="repform"><textarea class="in" id="repb" rows="5" minlength="3" maxlength="4000" required placeholder="Ex.: Ao abrir um livro no Explorar, a capa não aparece." aria-label="Descrição do problema"></textarea>' +
-    '<label class="btn ghost sm" style="margin-top:10px;display:inline-flex;gap:8px;align-items:center;min-height:44px">' + ic('camera') + ' Juntar captura de ecrã<input type="file" id="rimg" accept="image/*" hidden></label><div id="rprev" class="sm dim" style="margin-top:6px"></div>' +
+    '<label class="btn ghost sm" style="margin-top:10px;display:inline-flex;gap:8px;align-items:center;min-height:44px">' + ic('camera') + ' Juntar captura de ecrã<input type="file" id="rimg" accept="image/*" hidden></label><div id="rprev" class="sm dim" style="margin-top:6px">Só são aceites capturas de ecrã deste telemóvel (não fotos nem outros ficheiros).</div>' +
     '<button class="btn gold" style="width:100%;margin-top:14px">Enviar</button></form><div id="rlist"></div>');
   if (backend.name !== 'supabase' || !coverSb) return;
   const r = await coverSb.from('bug_reports').select('id,body,status,reply,created_at').order('created_at', {ascending:false}).limit(10);
@@ -2906,6 +2906,7 @@ EN_RX.push([/^(\d+) mil livros$/, '$1k books'], [/^(\d+) amigos? convidados?$/, 
 EN_RX.push([/^Mais de (.+)$/, 'More by $1']);Object.assign(EN, {'Meta de páginas por dia':'Daily page goal','Desligada · toque para definir':'Off · tap to set'}); EN_RX.push([/^(\d+) páginas? por dia · toque para mudar$/, (m, n) => n + (n === '1' ? ' page' : ' pages') + ' a day · tap to change'], [/^(\d+) características? no seu perfil · toque para editar$/, '$1 on your profile · tap to edit']);
 Object.assign(EN, {'Personalizar':'Customise','Cores e fundos da app':'App colours and backgrounds','Voltar às Definições':'Back to Settings'}); EN_RX.push([/^Cor (.+) · fundo (.+)$/, (m, a, b) => 'Colour ' + tr(a) + ' · background ' + tr(b)]);
 Object.assign(EN, {'Só pode juntar uma captura de ecrã deste telemóvel.':'You can only attach a screenshot from this phone.'});
+Object.assign(EN, {'Só são aceites capturas de ecrã deste telemóvel (não fotos nem outros ficheiros).':'Only screenshots from this phone are accepted (no photos or other files).'});
 const lang = () => (D.prefs || {}).lang === 'en' ? 'en' : 'pt';
 function tr(t){ if (lang() !== 'en' || !t) return t; const k = t.trim(); if (!k) return t; let v = EN[k];
   if (v == null) for (const [r, f] of EN_RX) if (r.test(k)) { v = k.replace(r, f); break; }
