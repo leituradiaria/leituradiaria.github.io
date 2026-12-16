@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="116">
+<meta name="ld-web" content="117">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -972,7 +972,7 @@ async function seedDemo(){
 /* ---------- Backend Supabase ---------- */
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Sem ligação ao servidor.')); document.head.appendChild(s); }); }
 /* Colunas de cada tabela no Supabase: o resto (posição no top, cache da sinopse, etc.) fica só no telemóvel */
-const COLS = {profiles:['id','name','handle','bio','color','annual_goal','avatar_url','likes_off','comments_off','created_at','identity'],
+const COLS = {profiles:['id','name','handle','bio','color','annual_goal','avatar_url','likes_off','comments_off','reading_private','created_at','identity'],
   books:['id','title','author','year','pages','genres','description','synopsis','cover_key','cover_url','isbn','source','series_id','series_n','mature','cv'],
   shelves:['user_id','book_id','status','progress','started_at','finished_at','added_at','updated_at','mature'],
   reviews:['user_id','book_id','rating','body','created_at','updated_at'], reading_logs:['id','user_id','book_id','day','pages'],
@@ -1009,7 +1009,7 @@ function Supa(url, key){
     async pull(uid){
       // Carrega o essencial para o cache. Para uma comunidade grande, troque por consultas paginadas.
       const q = {
-        profiles: sb.from('profiles').select('id,name,handle,bio,color,annual_goal,avatar_url,likes_off,comments_off,reading_private,created_at,handle_changed_at').limit(500),
+        profiles: sb.from('profiles').select('id,name,handle,bio,color,annual_goal,avatar_url,likes_off,comments_off,reading_private,identity,created_at,handle_changed_at').limit(500),
         books: sb.from('books').select('*').limit(2000),
         shelves: sb.from('shelves').select('*').limit(5000),
         reviews: sb.from('reviews').select('*').order('created_at',{ascending:false}).limit(1000),
@@ -1058,7 +1058,7 @@ function Supa(url, key){
     async signUp(email, pass, name, birth, handle){ if (handle) { const r = await sb.rpc('handle_available', {h:handle}); if (!r.error && r.data === false) throw new Error('Esse @ já está em uso. Experimente outro.'); }
       const {data, error} = await sb.auth.signUp({email, password:pass, options:{emailRedirectTo:A ? 'leituradiaria://auth' : location.origin + location.pathname, data:{name, birthdate:birth || null, handle:handle || null}}}); if (error) throw error;
       if (!data.session) throw new Error('Conta criada. Abra o email de confirmação e depois entre.'); await this.pull(data.user.id); this.readBirth(data.user); },
-    async fetchProfile(h){ const {data, error} = await sb.from('profiles').select('id,name,handle,bio,color,annual_goal,avatar_url,likes_off,comments_off,reading_private,created_at,handle_changed_at').eq('handle', h).maybeSingle(); if (error || !data) return null; if (!profile(data.id)) D.profiles.push(data); return data; },
+    async fetchProfile(h){ const {data, error} = await sb.from('profiles').select('id,name,handle,bio,color,annual_goal,avatar_url,likes_off,comments_off,reading_private,identity,created_at,handle_changed_at').eq('handle', h).maybeSingle(); if (error || !data) return null; if (!profile(data.id)) D.profiles.push(data); return data; },
     async setHandle(h){ const t = handleLock(ME); if (t) throw new Error('Só pode voltar a trocar o @ a ' + dayFmt(t) + '.'); const {error} = await sb.from('profiles').update({handle:h}).eq('id', ME.id); if (error) throw new Error(handleMsg(error)); },
     async signIn(email, pass){ const {data, error} = await sb.auth.signInWithPassword({email, password:pass}); if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email ou palavra-passe errados.' : error.message); await this.pull(data.user.id); this.readBirth(data.user); },
     readBirth(u){ const b = ((u || {}).user_metadata || {}).birthdate; if (b && u.id) { D.birth = Object.assign({}, D.birth, {[u.id]:b}); saveDevice(); } },
@@ -1086,7 +1086,7 @@ function Supa(url, key){
       if (m.error || p.error) return; D.club_members = D.club_members.filter(x => x.club_id !== id).concat(m.data || []); D.club_posts = D.club_posts.filter(x => x.club_id !== id).concat(p.data || []);
       if (c.data) D.clubs = D.clubs.filter(x => x.id !== id).concat(c.data);
       const ids = (m.data || []).map(x => x.user_id), need = ids.filter(u => !profile(u));
-      if (need.length) { const r = await sb.from('profiles').select('id,name,handle,bio,color,annual_goal,avatar_url,likes_off,comments_off,reading_private,created_at').in('id', need); (r.data || []).forEach(x => D.profiles.push(x)); }
+      if (need.length) { const r = await sb.from('profiles').select('id,name,handle,bio,color,annual_goal,avatar_url,likes_off,comments_off,reading_private,identity,created_at').in('id', need); (r.data || []).forEach(x => D.profiles.push(x)); }
       const cb = c.data && c.data.book_id; if (cb && ids.length) { if (!book(cb)) { const r = await sb.from('books').select('*').eq('id', cb).maybeSingle(); if (r.data) D.books.push(r.data); }
         const r = await sb.from('shelves').select('*').eq('book_id', cb).in('user_id', ids); (r.data || []).forEach(x => { const i = D.shelves.findIndex(y => y.user_id === x.user_id && y.book_id === x.book_id); if (i >= 0) D.shelves[i] = x; else D.shelves.push(x); }); }
       saveDevice(); },
@@ -2295,11 +2295,11 @@ function forgetUser(uid){ const acts = new Set((D.activities || []).filter(a => 
 let repImg = null;
 async function reportSheet(){ repImg = null;
   openSheet('<h2>Reportar um problema</h2><p class="dim">Conte o que aconteceu e o que estava a fazer. Juntamos automaticamente a versão da app e o ecrã onde estava, sem dados privados.</p>' +
-    '<form id="rform"><textarea class="in" id="rb" rows="5" minlength="3" maxlength="4000" required placeholder="Ex.: Ao abrir um livro no Explorar, a capa não aparece." aria-label="Descrição do problema"></textarea>' +
+    '<form id="repform"><textarea class="in" id="repb" rows="5" minlength="3" maxlength="4000" required placeholder="Ex.: Ao abrir um livro no Explorar, a capa não aparece." aria-label="Descrição do problema"></textarea>' +
     '<label class="btn ghost sm" style="margin-top:10px;display:inline-flex;gap:8px;align-items:center;min-height:44px">' + ic('camera') + ' Juntar captura de ecrã<input type="file" id="rimg" accept="image/*" hidden></label><div id="rprev" class="sm dim" style="margin-top:6px"></div>' +
     '<button class="btn gold" style="width:100%;margin-top:14px">Enviar</button></form><div id="rlist"></div>');
-  if (backend.name !== 'supabase' || !sb) return;
-  const r = await sb.from('bug_reports').select('id,body,status,reply,created_at').order('created_at', {ascending:false}).limit(10);
+  if (backend.name !== 'supabase' || !coverSb) return;
+  const r = await coverSb.from('bug_reports').select('id,body,status,reply,created_at').order('created_at', {ascending:false}).limit(10);
   const el = $('#rlist'); if (!el || r.error || !r.data || !r.data.length) return;
   el.innerHTML = '<h3 style="margin:22px 0 8px">Os meus relatos</h3>' + r.data.map(x => '<div class="card pad" style="margin-bottom:8px"><div class="row sm"><b style="flex:1">' + new Date(x.created_at).toLocaleDateString('pt-PT', {day:'numeric', month:'short'}) + '</b><span class="' + (x.status === 'resolvido' ? 'gold' : 'dim') + '">' + esc(x.status === 'novo' ? 'Recebido' : x.status === 'a ver' ? 'A ver' : x.status === 'resolvido' ? 'Resolvido ✓' : 'Não é erro') + '</span></div><p class="sm" style="margin:6px 0 0">' + esc(x.body.slice(0, 220)) + '</p>' + (x.reply ? '<p class="sm dim" style="margin:6px 0 0">Resposta: ' + esc(x.reply) + '</p>' : '') + '</div>').join(''); }
 async function reportImg(file){
@@ -2310,10 +2310,10 @@ async function reportImg(file){
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
   let q = .75, d = c.toDataURL('image/jpeg', q); while (d.length > 440000 && q > .3) { q -= .15; d = c.toDataURL('image/jpeg', q); } return d.length > 440000 ? null : d; }
 async function sendReport(){
-  const body = ($('#rb').value || '').trim(); if (body.length < 3) { toast('Descreva o problema em poucas palavras.'); return; }
-  if (backend.name !== 'supabase' || !sb || !ME) { closeSheet(); toast('Obrigado! (No modo demonstração o relato não é enviado.)'); return; }
+  const body = ($('#repb').value || '').trim(); if (body.length < 3) { toast('Descreva o problema em poucas palavras.'); return; }
+  if (backend.name !== 'supabase' || !coverSb || !ME) { closeSheet(); toast('Obrigado! (No modo demonstração o relato não é enviado.)'); return; }
   const meta = document.querySelector('meta[name=ld-web]'), ver = 'web ' + (meta ? meta.content : '?') + (A ? ' · android' : '');
-  const r = await sb.from('bug_reports').insert({user_id:ME.id, body:body.slice(0, 4000), screen:(location.hash.slice(1) || 'inicio').slice(0, 40), app_version:ver.slice(0, 40), device:navigator.userAgent.slice(0, 200), image:repImg});
+  const r = await coverSb.from('bug_reports').insert({user_id:ME.id, body:body.slice(0, 4000), screen:(location.hash.slice(1) || 'inicio').slice(0, 40), app_version:ver.slice(0, 40), device:navigator.userAgent.slice(0, 200), image:repImg});
   if (r.error) { toast(/Demasiados/.test(r.error.message) ? 'Já enviou muitos relatos hoje. Tente amanhã.' : 'Não foi possível enviar. Tente outra vez.'); return; }
   repImg = null; closeSheet(); toast('Obrigado! Vamos ver isto.'); }
 function deleteSheet(){ openSheet('<h2>Apagar a minha conta</h2><p class="dim">Isto apaga para sempre a sua conta e tudo o que está nela: perfil, foto, estante, críticas, páginas lidas, conquistas, gostos, comentários e quem segue. Não dá para desfazer.</p>' +
@@ -3007,7 +3007,7 @@ addEventListener('change', async e => {
 });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
-  if (f.id === 'rform') { const bt = f.querySelector('button.gold'); if (bt) bt.disabled = true; await sendReport(); if (bt) bt.disabled = false; return; }
+  if (f.id === 'repform') { const bt = f.querySelector('button.gold'); if (bt) bt.disabled = true; await sendReport(); if (bt) bt.disabled = false; return; }
   if (f.id === 'sform') { ui.q = $('#q').value; ui.genre = ''; runSearch(); }
   if (f.id === 'npform') { f.querySelectorAll('input[data-id]').forEach(i => { const n = +i.value; if (n > 0) { setPagesTotal(i.dataset.id, n); const b = book(i.dataset.id); if (b && !(b.origPages > 0)) put('books', Object.assign({}, b, {pages:b.pages})); } }); closeSheet(); render(); toast('Páginas guardadas.'); return; }
   if (f.id === 'pform') { const id = f.dataset.id, close = f.dataset.close, pt = +(($('#pt') || {}).value || 0); if (pt > 0 && book(id) && pt !== book(id).pages) setPagesTotal(id, pt); if (close) closeSheet(); setProgress(id, +$('#pg').value || 0); }
