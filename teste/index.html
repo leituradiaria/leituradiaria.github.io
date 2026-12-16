@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="118">
+<meta name="ld-web" content="119">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1195,7 +1195,7 @@ const badgeById = id => BADGES.find(b => b.id === id);
 function earned(u){ const s = statsFor(u); return BADGES.filter(b => { const [c, t] = b.fn(s); return c >= t; }).map(b => b.id); }
 function checkBadges(){
   if (!ME) return; const have = new Set(D.user_badges.filter(x => x.user_id === ME.id).map(x => x.badge_id)), fresh = earned(ME.id).filter(id => !have.has(id));
-  fresh.forEach((id, i) => { put('user_badges', {user_id:ME.id,badge_id:id,earned_at:iso(NOW())}); if (i < 2) logActivity('badge', null, {badge_id:id}); });
+  fresh.forEach((id, i) => { put('user_badges', {user_id:ME.id,badge_id:id,earned_at:iso(NOW())}); });
   if (fresh.length) setTimeout(() => toast(fresh.length === 1 ? 'Nova conquista: ' + badgeById(fresh[0]).name : 'Ganhou ' + fresh.length + ' conquistas novas, incluindo ' + badgeById(fresh[0]).name + '!'), 400);
 }
 function syncBadgesSilently(){ if (!ME) return; const have = new Set(D.user_badges.filter(x => x.user_id === ME.id).map(x => x.badge_id)); earned(ME.id).forEach(id => { if (!have.has(id)) put('user_badges', {user_id:ME.id,badge_id:id,earned_at:iso(NOW())}); }); }
@@ -1735,7 +1735,7 @@ function viewInicio(){
     (backend.name === 'local' ? '<p class="note">Os leitores Ana, Rui, Marta, Tiago, Inês e Lucas são perfis de exemplo, para ver a app com vida. Com o Supabase ligado aparecem os leitores reais.</p>' : '') + '</section></div>';
 }
 function feedItems(){ const scope = ui.feed === 'seguir' ? new Set(following(ME.id).concat(ME.id)) : null;
-  return D.activities.filter(a => (a.user_id === ME.id || (a.type !== 'badge' && a.type !== 'quero' && !((a.type === 'lendo' || a.type === 'progresso') && hideReading(a.user_id)))) && (!scope || scope.has(a.user_id)) && (!a.book_id || a.user_id === ME.id || visible(book(a.book_id) || {}))).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); }
+  return D.activities.filter(a => a.type !== 'badge' && (a.user_id === ME.id || (a.type !== 'quero' && !((a.type === 'lendo' || a.type === 'progresso') && hideReading(a.user_id)))) && (!scope || scope.has(a.user_id)) && (!a.book_id || a.user_id === ME.id || visible(book(a.book_id) || {}))).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); }
 const VERB = {lendo:'começou a ler',lido:'terminou',quero:'quer ler',review:'escreveu sobre',badge:'ganhou uma conquista',progresso:'avançou em'};
 function post(a){
   const p = profile(a.user_id); if (!p) return ''; const b = a.book_id && book(a.book_id); if (a.book_id && !b) return '';
