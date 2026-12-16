@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="120">
+<meta name="ld-web" content="121">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1918,10 +1918,10 @@ function viewAuth(){
 let openBookId = null, openPersonId = null;
 let sheetReturn = null;
 function openSheet(html){ const s = $('#sheet'), was = s.classList.contains('on'), st = s.scrollTop; if (!was) sheetReturn = document.activeElement;
-  s.innerHTML = '<div class="grab"></div><button class="x" data-act="close" aria-label="Fechar">' + ic('x') + '</button>' + html; s.classList.add('on'); $('#scrim').classList.add('on');
+  s.innerHTML = '<div class="grab"></div><button class="x" data-act="close" aria-label="Fechar">' + ic('x') + '</button>' + html + (ui.backSet ? '<button class="btn ghost sm" style="margin-top:16px" data-act="settings">Voltar às Definições</button>' : ''); s.classList.add('on'); $('#scrim').classList.add('on');
   const h = s.querySelector('h2'); s.setAttribute('aria-label', h ? h.textContent : 'Detalhes'); $('#app').inert = true; $('#tabs').inert = true; document.body.style.overflow = 'hidden';
   if (was) s.scrollTop = st; else { s.scrollTop = 0; s.querySelector('.x').focus({preventScroll:true}); } }
-function closeSheet(){ const s = $('#sheet'); const was = s.classList.contains('on'); s.classList.remove('on'); $('#scrim').classList.remove('on'); openBookId = openPersonId = null; $('#app').inert = false; $('#tabs').inert = false; document.body.style.overflow = '';
+function closeSheet(){ ui.backSet = false; const s = $('#sheet'); const was = s.classList.contains('on'); s.classList.remove('on'); $('#scrim').classList.remove('on'); openBookId = openPersonId = null; $('#app').inert = false; $('#tabs').inert = false; document.body.style.overflow = '';
   if (was && sheetReturn) { let el = sheetReturn; if (!document.contains(el) && el.dataset && el.dataset.id) el = document.querySelector('[data-act="' + el.dataset.act + '"][data-id="' + CSS.escape(el.dataset.id) + '"]'); if (el && document.contains(el)) el.focus({preventScroll:true}); } sheetReturn = null; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) { e.preventDefault(); closeSheet(); } });
 const sheetOpen = () => $('#sheet').classList.contains('on');
@@ -2931,6 +2931,7 @@ function openUrl(u){ if (A && A.openUrl) { try { A.openUrl(u); return true; } ca
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) { if (e.target.id === 'scrim') closeSheet(); return; }
   const act = el.dataset.act, id = el.dataset.id, v = el.dataset.v;
+  if (act === 'settings') ui.backSet = false; else if (['goal', 'idstart', 'idedit', 'look'].includes(act)) ui.backSet = !!el.closest('.pset');
   switch (act) {
     case 'close': closeSheet(); break;
     case 'book': { const b = book(id) || remote[id]; if (b) bookSheet(id); break; }
@@ -2945,7 +2946,7 @@ document.addEventListener('click', async e => {
     case 'addpg': { const i = $('#pg'); i.value = Math.min(+i.max || 99999, (+i.value || 0) + +v); break; }
     case 'goal': goalSheet(); break;
     case 'settings': settingsSheet(); break;
-    case 'look': openSheet('<h2>Aparência' + (isPlus(ME.id) ? '' : ' <span class="plusb">Plus</span>') + '</h2><div class="card pad" style="margin-top:12px">' + lookPanel() + '</div><button class="btn ghost sm" style="margin-top:16px" data-act="settings">Voltar às Definições</button>'); break;
+    case 'look': openSheet('<h2>Aparência' + (isPlus(ME.id) ? '' : ' <span class="plusb">Plus</span>') + '</h2><div class="card pad" style="margin-top:12px">' + lookPanel() + '</div>'); break;
     case 'plusrestore': if (A && A.restorePlus) A.restorePlus(); else { toast('A verificar…'); if (backend.pull && ME) { await backend.pull(ME.id).catch(() => {}); render(); } toast(isPlus(ME.id) ? 'O seu Plus está ativo.' : 'Não encontrámos nenhuma compra nesta conta.'); } break;
     case 'plusopen': plusSheet(PLUS_WHY[v]); break;
     case 'plan': plusPlan = v; document.querySelectorAll('.plan').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === v))); break;
