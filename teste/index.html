@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="117">
+<meta name="ld-web" content="118">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -980,7 +980,7 @@ const COLS = {profiles:['id','name','handle','bio','color','annual_goal','avatar
   activity_likes:['activity_id','user_id','created_at'], activity_comments:['id','activity_id','user_id','body','created_at'], user_badges:['user_id','badge_id','earned_at'],
   plus:['user_id','plan','until','trial_used'], clubs:['id','name','book_id','owner_id','code','created_at','goal_page','goal_date'], club_members:['club_id','user_id','joined_at'], club_posts:['id','club_id','user_id','body','created_at','page'], club_votes:['club_id','user_id','book_id','created_at'], quotes:['id','user_id','book_id','body','page','created_at']};
 function sbRow(t, row){ const o = {}; (COLS[t] || Object.keys(row)).forEach(k => { if (row[k] !== undefined) o[k] = row[k]; });
-  if (t === 'books') { o.genres = Array.isArray(o.genres) ? o.genres.map(String) : []; o.year = parseInt(o.year) || null; o.pages = parseInt(o.pages) || 0; if (o.series_n != null) o.series_n = String(o.series_n); o.title = String(o.title || ''); o.author = String(o.author || ''); o.description = String(o.description || ''); }
+  if (t === 'books') { o.genres = Array.isArray(o.genres) ? o.genres.map(String) : []; o.year = parseInt(o.year) || null; o.pages = parseInt(row.origPages != null ? row.origPages : o.pages) || 0; if (o.series_n != null) o.series_n = String(o.series_n); o.title = String(o.title || ''); o.author = String(o.author || ''); o.description = String(o.description || ''); }
   if (t === 'profiles' && o.annual_goal != null) o.annual_goal = parseInt(o.annual_goal) || 12;
   if (t === 'profiles' && o.identity !== undefined) o.identity = Array.isArray(o.identity) ? o.identity.map(String).slice(0, 30) : [];
   return o; }
@@ -1045,7 +1045,7 @@ function Supa(url, key){
       if (S.ptotal) { D.ptotal = D.ptotal || {}; D.ptotal[uid] = Object.assign({}, S.ptotal, D.ptotal[uid] || {}); }
       D.migrated = true; setTimeout(() => toast('As suas leituras deste telemóvel passaram para a sua conta.'), 800); },
     bulk(t, rows){ saveDevice(); if (!sb || !rows.length) return this.q || Promise.resolve();
-      for (let i = 0; i < rows.length; i += 200) { const part = rows.slice(i, i + 200).map(r => sbRow(t, r)); this.q = (this.q || Promise.resolve()).then(() => sb.from(t).upsert(part, ON_CONFLICT[t] ? {onConflict:ON_CONFLICT[t]} : undefined)).then(r => { if (r && r.error) console.warn('bulk', t, r.error.message); }).catch(() => {}); }
+      for (let i = 0; i < rows.length; i += 200) { const part = rows.slice(i, i + 200).map(r => sbRow(t, r)); this.q = (this.q || Promise.resolve()).then(() => sb.from(t).upsert(part, ON_CONFLICT[t] ? {onConflict:ON_CONFLICT[t]} : undefined)).then(r => { if (r && r.error) { console.warn('bulk', t, r.error.message); this.bulkErr = r.error.message; } }).catch(e => { this.bulkErr = String(e && e.message || e); }); }
       return this.q; },
     write(t, op, row){
       saveDevice(); if (!sb) return;
@@ -1315,8 +1315,9 @@ async function runImport(txt){
     const i = D.shelves.findIndex(x => x.user_id === ME.id && x.book_id === b.id); if (i >= 0) D.shelves[i] = Object.assign({}, D.shelves[i], sh); else D.shelves.push(sh); shelves.push(sh);
     if (o.rating && !myReview(b.id)) { const rv = {user_id:ME.id, book_id:b.id, rating:o.rating, body:o.review || '', created_at:fin || now, updated_at:now}; D.reviews.push(rv); reviews.push(rv); }
     added++; }
-  if (backend.bulk) { await backend.bulk('books', books); await backend.bulk('shelves', shelves); await backend.bulk('reviews', reviews); } else saveDevice();
+  if (backend.bulk) { backend.bulkErr = null; await backend.bulk('books', books); await backend.bulk('shelves', shelves); await backend.bulk('reviews', reviews); } else saveDevice();
   closeSheet(); syncBadgesSilently(); render();
+  if (backend.bulkErr) { toast('Os livros ficaram neste telemóvel, mas não foi possível guardá-los na conta: ' + backend.bulkErr); return; }
   toast('Importámos ' + plural(added, 'livro', 'livros') + (skipped ? ' (' + (skipped === 1 ? '1 já estava como lido' : skipped + ' já estavam como lidos') + ')' : '') + (res.gaveUp ? '. ' + (res.gaveUp === 1 ? '1 livro deixado a meio ficou em «A ler»' : res.gaveUp + ' livros deixados a meio ficaram em «A ler»') : '') + '. As capas vão aparecendo.'); }
 function importSheet(){
   openSheet('<h2>Importar livros</h2><p class="dim">Traga a sua estante do Goodreads, do StoryGraph ou de outra app. Os livros, o estado (lido, a ler, quero ler), as notas e as datas de leitura entram na sua estante.</p>' +
@@ -1880,7 +1881,7 @@ function viewPerfil(){
     '<div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px"><button class="btn line sm" style="color:var(--ink)" data-act="editprofile">' + ic('edit') + 'Editar perfil</button><button class="btn sm" data-act="share" data-v="perfil">' + ic('share') + 'Partilhar o meu perfil</button></div></div></header>' +
     '<div class="wrap">' + identitySec(p, true) + plusCard() + '<section class="sec card pad"><div class="row"><div style="flex:1"><h2>Desafio ' + YEAR + '</h2><p class="dim sm" style="margin:4px 0 0">' + readIn(p.id, YEAR).length + ' de ' + (p.annual_goal || 12) + ' livros · ' + pace(p.id) + '</p></div><button class="btn ghost sm" data-act="goal">Mudar meta</button></div>' +
     '<div class="bar" style="height:10px;margin-top:14px"><i style="width:' + Math.min(100, Math.round(readIn(p.id, YEAR).length / (p.annual_goal || 12) * 100)) + '%"></i></div></section>' +
-    '<section class="sec"><header><h2>Conquistas</h2><span class="dim sm">' + n + ' de ' + BADGES.length + '</span></header>' + badgeGrid(p.id) + '</section>' +
+    '<section class="sec"><header><h2 id="conqh">Conquistas</h2><span class="dim sm">' + n + ' de ' + BADGES.length + '</span></header>' + badgeGrid(p.id) + '</section>' +
     '<section class="sec card list">' +
       '<button class="li" data-act="invite">' + ic('people') + '<div style="flex:1"><b>Convidar amigos</b><div class="sm dim">Com 10 amigos ganha um mês de Plus grátis</div></div>' + ic('chev') + '</button>' +
       '<button class="li" data-act="import">' + ic('book') + '<div style="flex:1"><b>Importar livros</b><div class="sm dim">Do Goodreads, do StoryGraph ou de um ficheiro CSV</div></div>' + ic('chev') + '</button></section>' +
@@ -2072,7 +2073,7 @@ function personSheet(id){
       '<section class="sec"><header><h3>Lidos</h3><span class="dim sm">' + done.length + '</span></header>' + (done.length ? '<div class="grid">' + done.map(s => ({b:book(s.book_id), r:review(id, s.book_id)})).filter(x => x.b).map(x => bk(x.b, '<div class="a">' + (x.r ? stars(x.r.rating) : '') + '</div>')).join('') + '</div>' : '<p class="dim">Ainda sem livros lidos.</p>') + '</section>' +
       (revs.length ? '<section class="sec"><header><h3>Críticas que escreveu</h3></header>' + revs.slice(0, 5).map(r => { const b = book(r.book_id); return b ? '<div class="card pad" style="margin-bottom:10px"><b>' + esc(b.title) + '</b> ' + stars(r.rating) + '<p class="sm" style="margin:6px 0 0">' + esc(r.body) + '</p></div>' : ''; }).join('') + '</section>' : '')
     : '<div class="card lockc"><div class="lockic" aria-hidden="true">' + ic('book') + '</div><b>Siga ' + esc(p.name.split(' ')[0]) + ' para ver tudo</b><p class="sm dim" style="margin:6px 0 14px">O que está a ler, ' + (done.length === 1 ? 'o livro lido' : 'os ' + done.length + ' livros lidos') + ' e as críticas.</p><button class="btn" data-act="follow" data-id="' + esc(id) + '">Seguir</button></div>') +
-    '' + ('' && earned(id).map(badgeById).map(b => '<span class="medal" title="' + esc(b.name) + '" aria-label="' + esc(b.name) + '">' + ic(b.icon) + '</span>').join('') || '<span class="dim">Nenhuma ainda.</span>') + '</div></section>');
+    '');
 }
 function dayGoal(today){ const g = isPlus(ME.id) ? +prefs().pday || 0 : 0; if (!g) return '';
   return '<button class="dayg" style="display:block;width:100%;text-align:left;color:var(--ink)" data-act="goal"><div class="row sm"><b>' + ic('target') + ' Meta de hoje</b><span class="sp"></span><span>' + (today >= g ? 'Cumprida! ' + today + ' de ' + g + ' páginas' : today + ' de ' + g + ' páginas · faltam ' + (g - today)) + '</span></div><div class="bar"><i style="width:' + Math.min(100, Math.round(today / g * 100)) + '%"></i></div></button>'; }
@@ -2680,7 +2681,7 @@ function newClubSheet(){ if (needPlus(PLUS_WHY.clubs)) return; const bs = shelfO
 function joinClubSheet(){ openSheet('<h2>Entrar num clube</h2><p class="dim">Peça o código a quem criou o clube. Entrar é grátis.</p><form id="jform"><label class="f" for="jc">Código do clube</label><input class="in" id="jc" maxlength="8" required autocapitalize="characters" autocomplete="off" placeholder="Ex.: K7QM2P" style="text-transform:uppercase;letter-spacing:.15em"><button class="btn" style="width:100%;margin-top:14px">Entrar no clube</button></form>'); }
 
 const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {day:'numeric', month:'short'});
-async function clubSet(c, patch){ Object.assign(c, patch); saveDevice(); if (backend.clubUpdate) { try { await backend.clubUpdate(c.id, patch); } catch (e) { toast('Não foi possível guardar: ' + e.message); } } else put('clubs', c); }
+async function clubSet(c, patch){ Object.assign(c, patch); saveDevice(); if (backend.clubUpdate) { try { await backend.clubUpdate(c.id, patch); } catch (e) { toast('Não foi possível guardar: ' + e.message); return false; } } else put('clubs', c); return true; }
 function clubPost(cid, body, page){ put('club_posts', {id:uuid(), club_id:cid, user_id:ME.id, body:String(body).slice(0, 1000), created_at:new Date().toISOString(), page:page || null}); }
 function clubSheet(id, fresh){ const c = (D.clubs || []).find(x => x.id === id); if (!c) return; openClubId = id; openBookId = null; openPersonId = null;
   const b = book(c.book_id), owner = c.owner_id === ME.id, myE = b ? entry(ME.id, b.id) : null, myPage = myE ? (myE.status === 'lido' ? 1e9 : +myE.progress || 0) : 0;
@@ -2826,7 +2827,7 @@ const EN_RX = [
  [/^(\d+) de (\d+)$/, '$1 of $2'],
  [/^Bem-vindo, (.+)!$/, 'Welcome, $1!'],
  [/^Vou na página (\d+)(?: de (\d+))?/, (m, a, b) => 'On page ' + a + (b ? ' of ' + b : '')],
- [/^há (\d+) min$/, '$1 min ago'], [/^há (\d+) h$/, '$1 h ago'], [/^há (\d+) dias?$/, '$1 days ago'], [/^agora$/, 'now'], [/^ontem$/, 'yesterday'],
+ [/^há (\d+) min$/, '$1 min ago'], [/^há (\d+) h$/, '$1 h ago'], [/^há (\d+) dias?$/, (m, n) => n + (n === '1' ? ' day' : ' days') + ' ago'], [/^agora$/, 'now'], [/^ontem$/, 'yesterday'],
  [/^Leitura Diária ([\d.]+) · modo local: os dados ficam só neste aparelho$/, 'Leitura Diária $1 · local mode: data stays on this device'],
  [/^Um documento para guardar ou imprimir com os livros que leu em (\d{4}), as suas notas e números$/, 'A document to keep or print with the books you read in $1, your ratings and stats'],
  [/^Categoria: (.*)\. Escolher outra$/, (m, c) => 'Category: ' + tr(c) + '. Choose another'],
@@ -2923,7 +2924,7 @@ document.addEventListener('click', async e => {
     case 'close': closeSheet(); break;
     case 'book': { const b = book(id) || remote[id]; if (b) bookSheet(id); break; }
     case 'person': personSheet(id); break;
-      case 'pchip': if (v === 'lidos') { ui.shelf = 'lido'; location.hash = 'estante'; } else if (v === 'fr' || v === 'fw') peopleSheet(v); else { ui.bdOpen = true; render(); requestAnimationFrame(() => { const h = [...document.querySelectorAll('#app .sec h2')].find(x => x.textContent === 'Conquistas'); if (h) h.scrollIntoView({behavior:'smooth', block:'start'}); }); } break;
+      case 'pchip': if (v === 'lidos') { ui.shelf = 'lido'; location.hash = 'estante'; } else if (v === 'fr' || v === 'fw') peopleSheet(v); else { ui.bdOpen = true; render(); requestAnimationFrame(() => { const h = $('#conqh'); if (h) h.scrollIntoView({behavior:'smooth', block:'start'}); }); } break;
     case 'notifs': notifSheet(); break;
     case 'import': importSheet(); break;
     case 'importpaste': { const t = ($('#impt') || {}).value || ''; if (!t.trim()) { toast('Cole primeiro o conteúdo do ficheiro.'); break; } el.disabled = true; el.textContent = 'A importar…'; await runImport(t); break; }
@@ -2960,14 +2961,14 @@ document.addEventListener('click', async e => {
     case 'club': clubSheet(id); break;
     case 'newclub': newClubSheet(); break;
     case 'clubgoal': clubGoalSheet(id); break;
-    case 'clubgoaloff': { const c = D.clubs.find(x => x.id === id); if (c) { await clubSet(c, {goal_page:null, goal_date:null}); clubSheet(id, true); toast('Meta retirada.'); } break; }
+    case 'clubgoaloff': { const c = D.clubs.find(x => x.id === id); if (c && await clubSet(c, {goal_page:null, goal_date:null})) { clubSheet(id, true); toast('Meta retirada.'); } break; }
     case 'clubpropose': clubProposeSheet(id); break;
     case 'clubvote': { const c = D.clubs.find(x => x.id === id), b0 = book(v) || remote[v]; if (!c || !b0) break; ensureBook(b0); put('club_votes', {club_id:id, user_id:ME.id, book_id:b0.id, created_at:new Date().toISOString()}); clubSheet(id, true); toast('Votou em «' + b0.title + '».'); break; }
     case 'clubunvote': { del('club_votes', {club_id:id, user_id:ME.id, book_id:v}); D.club_votes = (D.club_votes || []).filter(x => !(x.club_id === id && x.user_id === ME.id && x.book_id === v)); saveDevice(); clubSheet(id, true); toast('Voto retirado.'); break; }
     case 'clubdrop': { const c = D.clubs.find(x => x.id === id); if (!c || c.owner_id !== ME.id) break; if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Confirmar'; break; }
       (D.club_votes || []).filter(x => x.club_id === id && x.book_id === v).forEach(x => del('club_votes', {club_id:id, user_id:x.user_id, book_id:v})); D.club_votes = (D.club_votes || []).filter(x => !(x.club_id === id && x.book_id === v)); saveDevice(); clubSheet(id, true); toast('Proposta removida.'); break; }
     case 'clubpick': { const c = D.clubs.find(x => x.id === id), b0 = book(v); if (!c || !b0 || c.owner_id !== ME.id) break; if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Confirmar'; break; }
-      await clubSet(c, {book_id:b0.id, goal_page:null, goal_date:null}); (D.club_votes || []).filter(x => x.club_id === id).forEach(x => del('club_votes', {club_id:id, user_id:x.user_id, book_id:x.book_id})); D.club_votes = (D.club_votes || []).filter(x => x.club_id !== id);
+      if (!await clubSet(c, {book_id:b0.id, goal_page:null, goal_date:null})) break; (D.club_votes || []).filter(x => x.club_id === id).forEach(x => del('club_votes', {club_id:id, user_id:x.user_id, book_id:x.book_id})); D.club_votes = (D.club_votes || []).filter(x => x.club_id !== id);
       clubPost(id, 'Novo livro do clube: «' + b0.title + '»' + (b0.author ? ', de ' + b0.author : '') + '. Boas leituras!'); saveDevice(); clubSheet(id, true); render(); toast('«' + b0.title + '» é o novo livro do clube.'); break; }
     case 'spoilshow': { el.hidden = true; if (el.nextElementSibling) el.nextElementSibling.hidden = false; break; }
     case 'joinclub': joinClubSheet(); break;
@@ -3053,7 +3054,7 @@ document.addEventListener('submit', async e => {
   if (f.id === 'qform') { const body = $('#qb').value.trim(); if (!body) return; if (needPlus(PLUS_WHY.quotes)) return; put('quotes', {id:uuid(), user_id:ME.id, book_id:f.dataset.id, body:body.slice(0, 1000), page:+$('#qp').value || null, created_at:new Date().toISOString()}); toast('Citação guardada.'); bookSheet(f.dataset.id); return; }
   if (f.id === 'cform') { const name = $('#cn').value.trim(); if (!name) return; try { const c = await clubCreate(name, $('#cb').value || null); render(); clubSheet(c.id, true); toast('Clube criado. Convide os amigos com o código ' + c.code + '.'); } catch (err) { toast(clubErr(err)); } return; }
   if (f.id === 'jform') { try { const c = await clubJoin($('#jc').value); render(); clubSheet(c.id, true); toast('Entrou no clube «' + c.name + '».'); } catch (err) { toast(clubErr(err)); } return; }
-  if (f.id === 'cgform') { const c = D.clubs.find(x => x.id === f.dataset.id); if (!c) return; const gp = Math.max(1, Math.min(100000, +$('#cgp').value || 0)), gd = $('#cgd').value || null; await clubSet(c, {goal_page:gp, goal_date:gd}); clubPost(c.id, 'Nova meta do clube: chegar à página ' + gp + (gd ? ' até ' + fmtD(gd) : '') + '.'); clubSheet(c.id, true); toast('Meta guardada.'); return; }
+  if (f.id === 'cgform') { const c = D.clubs.find(x => x.id === f.dataset.id); if (!c) return; const gp = Math.max(1, Math.min(100000, +$('#cgp').value || 0)), gd = $('#cgd').value || null; if (!await clubSet(c, {goal_page:gp, goal_date:gd})) return; clubPost(c.id, 'Nova meta do clube: chegar à página ' + gp + (gd ? ' até ' + fmtD(gd) : '') + '.'); clubSheet(c.id, true); toast('Meta guardada.'); return; }
   if (f.id === 'cpform') { const body = $('#cpb').value.trim(), cid = f.dataset.id, pg = Math.min(100000, +($('#cpp') || {}).value || 0) || null; if (!body) return; clubPost(cid, body, pg); clubSheet(cid, true); const l = $('.cposts'); if (l) l.lastElementChild && l.lastElementChild.scrollIntoView({block:'nearest'}); return; }
   if (f.id === 'rform') saveReview(f.dataset.id, +$('#rv').value, $('#rb').value);
   if (f.id === 'gform') { if ($('#gd')) { prefs().pday = Math.max(0, Math.min(2000, +$('#gd').value || 0)); saveDevice(); } const g = Math.max(1, Math.min(500, +$('#gv').value || 12)); ME = put('profiles', Object.assign({}, ME, {annual_goal:g})); closeSheet(); toast('Meta: ' + plural(g, 'livro', 'livros') + ' em ' + YEAR + '.'); after(); }
