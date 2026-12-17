@@ -2240,7 +2240,8 @@ function genreRows(){
   const list = HOME_GENRES.concat(showAdult() ? ['Romance +18'] : []), miss = list.filter(g => !catState[g]);
   if (miss.length) { miss.forEach(g => { catState[g] = {items:[], page:0, total:0, busy:false, done:false, err:false}; });
     setTimeout(() => Promise.all(miss.map(g => catLoad(g, true))).then(() => { if (route === 'explorar' && !ui.genre && !ui.results && !sheetOpen()) render(); })); }
-  return list.map(g => { const st = catState[g], items = st.items.filter(b => visible(b) && !b.en).sort((a, b) => (b.year || 0) - (a.year || 0)).slice(0, 14);
+  const used = new Set(); // um livro só aparece na primeira fila em que entra
+  return list.map(g => { const st = catState[g], items = st.items.filter(b => visible(b) && !b.en && !used.has(norm(b.title))).sort((a, b) => (b.year || 0) - (a.year || 0)).slice(0, 14); items.forEach(b => used.add(norm(b.title)));
     if (!items.length && st.page && !st.busy) return '';
     return '<section class="sec"><header><h2>' + esc(g) + '</h2><button class="more" data-act="genre" data-v="' + esc(g) + '">Novidades ' + YEAR + ' ›</button></header><div class="shelfrow">' +
       (items.length ? items.map(b => bk(b, '<div class="a">' + esc(b.author) + (b.year ? ' · <b class="rank">' + b.year + '</b>' : '') + '</div>', 1)).join('') : '<div class="bk sk"><div class="cover"></div></div>'.repeat(4)) + '</div></section>'; }).join('');
