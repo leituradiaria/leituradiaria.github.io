@@ -1,0 +1,26 @@
+name: Alerta de denúncias
+# Uma vez por dia: se houver denúncias novas na app, abre um aviso (issue) aqui no GitHub, que chega por e-mail ao dono.
+# Só lê números (função reports_summary); os textos denunciados ficam no Supabase, na tabela reports.
+on:
+  schedule:
+    - cron: '41 19 * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  alerta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # chave pública (anon) da app: só consegue o que qualquer visitante consegue
+          KEY=$(curl -fsSL https://leituradiaria.github.io/app/index.html | grep -oE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -1)
+          R=$(curl -fsS -X POST https://cyoykjtcjsokubqpqyow.supabase.co/rest/v1/rpc/reports_summary -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{}')
+          echo "$R"
+          N=$(echo "$R" | jq '.novas_24h'); H=$(echo "$R" | jq '.ocultadas_24h')
+          if [ "$N" -gt 0 ]; then
+            gh issue create --title "Leitura Diária: $N denúncia(s) nova(s)" --body "Nas últimas 24 horas chegaram $N denúncia(s); $H já foram ocultadas automaticamente (3 denúncias). Veja-as no Supabase: Table Editor → reports (https://supabase.com/dashboard/project/cyoykjtcjsokubqpqyow/editor). Feche este aviso depois de ver."
+          fi
