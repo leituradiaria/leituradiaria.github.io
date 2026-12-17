@@ -1994,7 +1994,9 @@ function bookSheet(id){
 }
 function shortAuthors(a){ const L = String(a || '').split(/\s*(?:,|&| e )\s*/).filter(Boolean); return L.length > 3 ? L.slice(0, 3).join(', ') + ' e mais ' + (L.length - 3) : String(a || ''); }
 /* ---------- Traduzir sinopses (inglês → português de Portugal). Grátis: 5 por mês; Plus: sem limite. ---------- */
-const trK = b => (ME ? ME.id : '') + '|' + ccKey(b) + (isES() ? '|es' : ''), TR_KEY = 'ld-tr', TRC = (() => { try { return JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } })();
+const trK = b => (ME ? ME.id : '') + '|' + ccKey(b) + (lang() !== 'pt' ? '|' + lang() : ''),
+  synLang = t => { if (enText(t)) return 'en'; const w = s => (' ' + String(t).toLowerCase() + ' ').match(s) || []; return w(/ (el|los|las|del|una|y|pero|muy|también|donde|cuando|sus|él|ella) /g).length >= 4 && w(/ (o|os|do|da|não|um|uma|em|ao|na|no) /g).length < 3 ? 'es' : 'pt'; }, // língua da sinopse
+  needTr = t => synLang(t) !== lang(), TR_KEY = 'ld-tr', TRC = (() => { try { return JSON.parse(localStorage.getItem(TR_KEY) || '{}'); } catch (e) { return {}; } })();
 function enText(t){ t = ' ' + String(t || '').toLowerCase() + ' '; const en = (t.match(/ (the|and|of|to|is|with|her|his|that|for|when|she|he|they|their|from|who|this|an) /g) || []).length, pt = (t.match(/ (o|a|os|as|de|do|da|que|e|em|um|uma|para|com|não|se|ao|na|no) /g) || []).length; return en >= 4 && en > pt * 1.5; }
 const trYm = () => new Date().toLocaleDateString('sv', {timeZone:'Europe/Lisbon'}).slice(0, 7);
 let TRL = null; const trLeft = () => TRL && TRL.ym === trYm() && TRL.id === (ME && ME.id) ? TRL.n : null;
@@ -2004,13 +2006,13 @@ function loadTrLeft(){ if (!ME || loadTrLeft.busy) return; const ym = trYm(), id
   else { const u = JSON.parse(localStorage.getItem('ld-tru') || '{}'); done(u.ym === ym ? u.n || 0 : 0); } }
 function loadMyTr(){ if (!coverSb || !ME) return; coverSb.from('syn_tr').select('k,body').eq('user_id', ME.id).limit(500).then(r => { (r && r.data || []).forEach(x => { TRC[ME.id + '|' + x.k] = x.body; }); try { localStorage.setItem(TR_KEY, JSON.stringify(TRC)); } catch (e) {} }, () => {}); }
 function trSave(k, v){ TRC[k] = v; try { const ks = Object.keys(TRC); if (ks.length > 120) delete TRC[ks[0]]; localStorage.setItem(TR_KEY, JSON.stringify(TRC)); } catch (e) {} }
-async function mmTranslate(text){ const parts = [], sent = String(text).replace(/\s+\n/g, '\n').split(/(?<=[.!?…])\s+|\n+/); let cur = '';
+async function mmTranslate(text, src){ const parts = [], sent = String(text).replace(/\s+\n/g, '\n').split(/(?<=[.!?…])\s+|\n+/); let cur = '';
   sent.forEach(x => { if ((cur + ' ' + x).length > 450 && cur) { parts.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; }); if (cur) parts.push(cur);
   const dec = h => { const d = document.createElement('textarea'); d.innerHTML = h; return d.value; }, out = [];
-  for (const q of parts.slice(0, 16)) { const r = await withTimeout(fetch('https://api.mymemory.translated.net/get?langpair=en|' + (isES() ? 'es-ES' : 'pt-PT') + '&q=' + encodeURIComponent(q)), 12000), j = await r.json(), tt = (j.responseData || {}).translatedText || '';
+  for (const q of parts.slice(0, 16)) { const r = await withTimeout(fetch('https://api.mymemory.translated.net/get?langpair=' + (src || 'en') + '|' + ({es:'es-ES', en:'en-GB'}[lang()] || 'pt-PT') + '&q=' + encodeURIComponent(q)), 12000), j = await r.json(), tt = (j.responseData || {}).translatedText || '';
     if (+j.responseStatus !== 200 || !tt || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(tt)) throw new Error('quota'); out.push(dec(tt)); }
   return out.join(' '); }
-async function translateSyn(b, btn){ const k = trK(b), kb = ccKey(b), t = b.synopsis || b.description || ''; if (!t) return;
+async function translateSyn(b, btn){ const k = trK(b), kb = k.slice(k.indexOf('|') + 1), t = b.synopsis || b.description || ''; if (!t) return;
   if (btn) { btn.disabled = true; btn.textContent = 'A traduzir…'; }
   try {
     if (coverSb && ME) { const {data, error} = await coverSb.rpc('use_translation'); if (error) throw error;
@@ -2018,7 +2020,7 @@ async function translateSyn(b, btn){ const k = trK(b), kb = ccKey(b), t = b.syno
       if (data && data.status === 'ok' && !data.plus && data.left >= 0) TRL = {ym:trYm(), id:ME.id, n:data.left};
       if (data && data.status === 'ok' && !data.plus && data.left >= 0) setTimeout(() => toast(data.left ? 'Restam ' + plural(data.left, 'tradução grátis', 'traduções grátis') + ' este mês.' : 'Esta foi a última tradução grátis deste mês.'), 400); }
     else if (!isPlus(ME && ME.id)) { const ym = trYm(), u = JSON.parse(localStorage.getItem('ld-tru') || '{}'); if (u.ym !== ym) { u.ym = ym; u.n = 0; } if (u.n >= 5) { TRL = {ym:trYm(), id:ME.id, n:0}; plusSheet('Já usou as 5 traduções grátis deste mês. Com o Plus traduz todas as sinopses que quiser.'); return; } u.n++; localStorage.setItem('ld-tru', JSON.stringify(u)); TRL = {ym:trYm(), id:ME.id, n:5 - u.n}; }
-    if (!TRC[k]) { const v = await mmTranslate(t); trSave(k, v); if (coverSb && ME) coverSb.from('syn_tr').upsert({user_id:ME.id, k:kb, body:v.slice(0, 8000)}).then(() => {}, () => {}); }
+    if (!TRC[k]) { const v = await mmTranslate(t, synLang(t)); trSave(k, v); if (coverSb && ME) coverSb.from('syn_tr').upsert({user_id:ME.id, k:kb, body:v.slice(0, 8000)}).then(() => {}, () => {}); }
     b.trOn = true; const el = $('#syn'); if (el) el.innerHTML = synopsis(b);
   } catch (e) { toast(/quota/.test(e.message) ? 'O tradutor está ocupado. Tente mais tarde.' : 'Não foi possível traduzir agora.'); if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Traduzir'; } }
 }
@@ -2029,7 +2031,7 @@ function synopsis(b, done){
   if (!t) return b.synFetched === 2 || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
   const tr = b.trOn !== false && TRC[trK(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p' + (capsFix(x) ? ' class="syncap"' : '') + '>' + esc(x) + '</p>').join('');
   const trBtn = tr ? '<div class="sm dim" style="margin-top:8px">Tradução automática · <button class="lnk" data-act="untranslate">Ver original</button></div>'
-    : enText(t) && lang() !== 'en' ? '<div class="sm" style="margin-top:8px"><button class="lnk" data-act="translate">Traduzir</button>' + (ME && !isPlus(ME.id) ? (trLeft() == null ? (loadTrLeft(), '') : ' <span class="dim">· ' + (trLeft() ? 'restam ' + trLeft() + ' este mês' : 'sem traduções grátis este mês') + '</span>') : '') + '</div>' : '';
+    : needTr(t) ? '<div class="sm" style="margin-top:8px"><button class="lnk" data-act="translate">Traduzir</button>' + (ME && !isPlus(ME.id) ? (trLeft() == null ? (loadTrLeft(), '') : ' <span class="dim">· ' + (trLeft() ? 'restam ' + trLeft() + ' este mês' : 'sem traduções grátis este mês') + '</span>') : '') + '</div>' : '';
   return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + trBtn + (b.synopsis && b.synSrc && !tr ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
 }
 const isPt = t => (String(t).toLowerCase().match(/\b(não|uma|que|com|para|é|seu|sua|mais|como|dos|das)\b/g) || []).length >= 6;
