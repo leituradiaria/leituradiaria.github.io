@@ -1451,7 +1451,7 @@ async function runSearch(){
   ui.isbnHit = ''; ui.isbnMiss = ''; const isb = isbnFrom(q); if (isb && /^97[89]/.test(isb)) return isbnSearch(q, isb);
   const nq = norm(q), local = D.books.filter(b => norm(b.title + ' ' + b.author + ' ' + (b.genres || []).join(' ') + ' ' + b.isbn).includes(nq));
   ui.results = local; ui.busy = true; ui.netNote = ''; ui.page = 0; ui.more = false; render();
-  const out = await Promise.allSettled([searchApple(q), searchGoogle(q), searchOpenLibrary(q), searchBertrand(q)]);
+  const out = await Promise.allSettled([searchBertrand(q), searchApple(q), searchGoogle(q), searchOpenLibrary(q)]);
   const seen = new Set(local.map(b => norm(b.title) + '|' + norm(b.author).split(' ')[0])), merged = local.slice();
   out.forEach(r => { if (r.status !== 'fulfilled') return; r.value.forEach(b => { if (!b.title) return; const k = norm(b.title) + '|' + norm(b.author).split(' ')[0]; if (seen.has(k)) return; seen.add(k); merged.push(b); }); });
   if (merged.length === local.length && ui.q.trim() === q) { // nada encontrado: tenta formas mais simples do mesmo nome
