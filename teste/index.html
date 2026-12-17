@@ -1601,12 +1601,17 @@ async function olList(sort, from){
     .filter(b => { const k = normT(b.title); if (!b.title || !b.cover_url || !b.author || JUNK_PUB.test(b.pub) || seen.has(k)) return false; seen.add(k); return true; });
 }
 async function newest(){ const out = [], seen = new Set();
-  for (const y of [YEAR, YEAR - 1]) { const r = await withTimeout(fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent('subject:fiction first_publish_year:' + y) + '&sort=readinglog&lang=' + olLang() + '&limit=40&fields=' + OL_FIELDS), 12000); const j = await r.json();
+  const js = await Promise.all([YEAR, YEAR - 1].map(y => withTimeout(fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent('subject:fiction first_publish_year:' + y) + '&sort=readinglog&lang=' + olLang() + '&limit=40&fields=' + OL_FIELDS), 12000).then(r => r.json()).catch(() => ({})))); // os dois anos ao mesmo tempo
+  for (const [n, y] of [YEAR, YEAR - 1].entries()) { const j = js[n];
     (j.docs || []).forEach(d => { const b = olBook(d, ''); if (b && !seen.has(normT(b.title))) { seen.add(normT(b.title)); b.year = y; out.push(b); } }); }
   return out; }
 async function fetchTrending(){
   try {
-    const [ap, ol, olNew] = await Promise.allSettled([appleTop(0, ''), olList('trending', 2016), newest()]);
+    const pAp = appleTop(0, ''), pRest = Promise.allSettled([pAp, olList('trending', 2016), newest()]);
+    // mostra o top da Apple logo que chega, sem esperar pelo resto (antes o ecrã trocava todo ao fim de ~30 s)
+    const early = (await pAp.catch(() => [])).filter(b => (b.year || 0) >= YEAR - 10);
+    if (early.length >= 10 && !(D.hot4 && (D.hot4.hot || []).length && (D.hot4.lang || 'pt') === lang() && (D.hot4.cc || 'pt') === apCC())) { D.hot4 = {at:NOW() - 5.5 * 3600e3, hot:early, fresh:early.filter(b => (b.year || 0) >= YEAR - 1), src:early[0].source, lang:lang(), cc:apCC()}; warmVisible(); if (ME && route === 'explorar' && !ui.results && !ui.genre && !sheetOpen()) render(); }
+    const [ap, ol, olNew] = await pRest;
     const apl = ap.status === 'fulfilled' ? ap.value : [];
     // Em alta em Portugal = top real da Apple Books Portugal (edições dos últimos 10 anos); sem Apple, usa a Open Library
     let hot = apl.filter(b => (b.year || 0) >= YEAR - 10);
