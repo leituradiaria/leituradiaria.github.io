@@ -2789,8 +2789,14 @@ function clubSheet(id, fresh){ const c = (D.clubs || []).find(x => x.id === id);
 function clubGoalSheet(id){ const c = D.clubs.find(x => x.id === id); if (!c) return; const b = book(c.book_id);
   openSheet('<h2>Meta do clube</h2><p class="dim">Até que página devem todos ler' + (b ? ' de «' + esc(b.title) + '»' : '') + ', e até quando? Os membros veem quem já lá chegou.</p><form id="cgform" data-id="' + esc(id) + '"><label class="f" for="cgp">Página</label><input class="in" id="cgp" type="number" inputmode="numeric" min="1" max="' + (b && b.pages || 99999) + '" required value="' + (c.goal_page || '') + '" placeholder="Ex.: 120"><label class="f" for="cgd">Até ao dia</label><input class="in" id="cgd" type="date" min="' + dstr() + '" value="' + (c.goal_date || '') + '">' +
     '<button class="btn" style="width:100%;margin-top:16px">Guardar meta</button>' + (c.goal_page ? '<button type="button" class="btn ghost sm" style="margin-top:10px" data-act="clubgoaloff" data-id="' + esc(id) + '">Tirar a meta</button>' : '') + '</form>'); }
-function clubProposeSheet(id){ const c = D.clubs.find(x => x.id === id); if (!c) return; const bs = shelfOf(ME.id).map(x => book(x.book_id)).filter(b => b && b.id !== c.book_id);
-  openSheet('<h2>Propor um livro</h2><p class="dim">Escolha um ou mais livros da sua estante. Os que já propôs continuam na votação.</p>' + (bs.length ? '<div class="card list">' + bs.filter(b => !(D.club_votes || []).some(v => v.club_id === id && v.book_id === b.id)).map(b => '<button class="li" data-act="clubvote" data-id="' + esc(id) + '" data-v="' + esc(b.id) + '">' + cover(b, 'width:38px;flex:none') + '<div style="flex:1"><b>' + esc(b.title) + '</b><div class="sm dim">' + esc(b.author || '') + '</div></div></button>').join('') + '</div>' : '<div class="card empty"><p>Ponha primeiro livros na estante («Quero ler»), em Explorar.</p></div>') +
+/* Propor livros para a votação: vários de seguida, da lista «Quero ler» (sem os já lidos) ou de qualquer livro pesquisado. */
+const cpRow = (id, b) => '<button class="li" data-act="clubvote" data-more="1" data-id="' + esc(id) + '" data-v="' + esc(b.id) + '">' + cover(b, 'width:38px;flex:none') + '<div style="flex:1"><b>' + esc(b.title) + '</b><div class="sm dim">' + esc(b.author || '') + '</div></div>' + ic('plus') + '</button>';
+const cpVoted = (id, b) => (D.club_votes || []).some(v => v.club_id === id && (v.book_id === b.id || (book(v.book_id) && norm(book(v.book_id).title) === norm(b.title))));
+function clubProposeSheet(id){ const c = D.clubs.find(x => x.id === id); if (!c) return;
+  const bs = shelfOf(ME.id).filter(x => x.status !== 'lido').sort((p, q) => (q.status === 'quero') - (p.status === 'quero')).map(x => book(x.book_id)).filter(b => b && b.id !== c.book_id && !cpVoted(id, b));
+  openSheet('<h2>Propor livros</h2><p class="dim">Pode propor vários. Procure qualquer livro ou escolha da sua lista; os que já leu não aparecem.</p>' +
+    '<form id="cpsf" data-id="' + esc(id) + '" role="search"><input class="in" id="cpsq" type="search" enterkeyhint="search" placeholder="Procurar título ou autor" aria-label="Procurar título ou autor"></form><div id="cpsr"></div>' +
+    (bs.length ? '<h3 style="margin-top:16px">Da sua estante</h3><div class="card list">' + bs.map(b => cpRow(id, b)).join('') + '</div>' : '') +
     '<button class="btn ghost sm" style="margin-top:14px" data-act="club" data-id="' + esc(id) + '">Voltar ao clube</button>'); }
 
 function render(){ if ($('#sheet.on .setsheet')) setTimeout(settingsSheet, 0);
@@ -3122,7 +3128,7 @@ document.addEventListener('click', async e => {
     case 'clubgoal': clubGoalSheet(id); break;
     case 'clubgoaloff': { const c = D.clubs.find(x => x.id === id); if (c && await clubSet(c, {goal_page:null, goal_date:null})) { clubSheet(id, true); toast('Meta retirada.'); } break; }
     case 'clubpropose': clubProposeSheet(id); break;
-    case 'clubvote': { const c = D.clubs.find(x => x.id === id), b0 = book(v) || remote[v]; if (!c || !b0) break; ensureBook(b0); put('club_votes', {club_id:id, user_id:ME.id, book_id:b0.id, created_at:new Date().toISOString()}); clubSheet(id, true); toast('Votou em «' + b0.title + '».'); break; }
+    case 'clubvote': { const c = D.clubs.find(x => x.id === id), b0 = book(v) || remote[v]; if (!c || !b0) break; ensureBook(b0); put('club_votes', {club_id:id, user_id:ME.id, book_id:b0.id, created_at:new Date().toISOString()}); const el = e.target.closest('[data-act]'); if (el && el.dataset.more) { el.remove(); toast('«' + b0.title + '» está na votação. Pode propor mais.'); break; } clubSheet(id, true); toast('Votou em «' + b0.title + '».'); break; }
     case 'clubunvote': { del('club_votes', {club_id:id, user_id:ME.id, book_id:v}); D.club_votes = (D.club_votes || []).filter(x => !(x.club_id === id && x.user_id === ME.id && x.book_id === v)); saveDevice(); clubSheet(id, true); toast('Voto retirado.'); break; }
     case 'clubdrop': { const c = D.clubs.find(x => x.id === id); if (!c || c.owner_id !== ME.id) break; if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Confirmar'; break; }
       (D.club_votes || []).filter(x => x.club_id === id && x.book_id === v).forEach(x => del('club_votes', {club_id:id, user_id:x.user_id, book_id:v})); D.club_votes = (D.club_votes || []).filter(x => !(x.club_id === id && x.book_id === v)); saveDevice(); clubSheet(id, true); toast('Proposta removida.'); break; }
@@ -3210,6 +3216,10 @@ addEventListener('change', async e => {
 });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
+  if (f.id === 'cpsf') { const q = $('#cpsq').value.trim(), out = $('#cpsr'), id = f.dataset.id; if (!q || !out) return; out.innerHTML = '<p class="dim sm" style="margin-top:12px">A procurar…</p>';
+    const rs = await Promise.allSettled([searchApple(q), searchGoogle(q), searchOpenLibrary(q)]), seen = new Set(), list = [];
+    rs.forEach(r => r.status === 'fulfilled' && r.value.forEach(b => { const k = norm(b.title) + '|' + norm(b.author || '').split(' ')[0]; if (!b.title || seen.has(k) || cpVoted(id, b) || shelfOf(ME.id).some(x => x.status === 'lido' && book(x.book_id) && norm(book(x.book_id).title) === norm(b.title))) return; seen.add(k); remote[b.id] = remote[b.id] || b; list.push(b); }));
+    if ($('#cpsr') === out) out.innerHTML = list.length ? '<div class="card list" style="margin-top:12px">' + list.slice(0, 12).map(b => cpRow(id, b)).join('') + '</div>' : '<p class="dim sm" style="margin-top:12px">Não encontrámos «' + esc(q) + '».</p>'; return; }
   if (f.id === 'repform') { const bt = f.querySelector('button.gold'); if (bt) bt.disabled = true; await sendReport(); if (bt) bt.disabled = false; return; }
   if (f.id === 'sform') { ui.q = $('#q').value; ui.genre = ''; runSearch(); }
   if (f.id === 'npform') { f.querySelectorAll('input[data-id]').forEach(i => { const n = +i.value; if (n > 0) { setPagesTotal(i.dataset.id, n); const b = book(i.dataset.id); if (b && !(b.origPages > 0)) put('books', Object.assign({}, b, {pages:b.pages})); } }); closeSheet(); render(); toast('Páginas guardadas.'); return; }
