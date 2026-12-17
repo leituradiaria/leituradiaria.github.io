@@ -3064,7 +3064,7 @@ document.addEventListener('click', async e => {
       case 'pday': pdaySheet(); break;
       case 'pdpick': if ($('#gd')) $('#gd').value = v; break;
     case 'settings': settingsSheet(); break;
-    case 'look': openSheet('<h2>Aparência' + (isPlus(ME.id) ? '' : ' <span class="plusb">Plus</span>') + '</h2><div class="card pad" style="margin-top:12px">' + lookPanel() + '</div>'); break;
+    case 'look': openSheet('<h2>Aparência</h2><div class="card pad" style="margin-top:12px">' + lookPanel() + '</div>'); break;
     case 'plusrestore': if (A && A.restorePlus) A.restorePlus(); else { toast('A verificar…'); if (backend.pull && ME) { await backend.pull(ME.id).catch(() => {}); render(); } toast(isPlus(ME.id) ? 'O seu Plus está ativo.' : 'Não encontrámos nenhuma compra nesta conta.'); } break;
     case 'plusopen': plusSheet(PLUS_WHY[v]); break;
     case 'plan': plusPlan = v; document.querySelectorAll('.plan').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === v))); break;
