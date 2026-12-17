@@ -536,7 +536,7 @@ body.noscroll{overflow:hidden}
 .idc.s{background:linear-gradient(135deg,rgba(160,190,150,.22),rgba(160,190,150,.06));border-color:rgba(170,200,160,.28)}
 .idc .ii{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#f3d7c8}.idc.s .ii{color:#cfe3c3}.idc .ii svg{width:19px;height:19px}
 .idc.com{box-shadow:0 0 0 2px rgba(var(--grgb,232,180,92),.55)}
-button.idc[aria-pressed="false"]{opacity:.55;filter:saturate(.4)}button.idc[aria-pressed="true"]{border-color:var(--g1,#f3c26e);box-shadow:0 0 0 2px rgba(var(--grgb,232,180,92),.4)}button.idc:active{transform:scale(.97)}
+button.idc[aria-pressed="false"]{color:var(--dim);background:var(--surface);border-color:var(--line)}button.idc[aria-pressed="false"] .ii{color:var(--dim)} /* sem opacity/filter: no iPhone, dezenas de camadas com filtro deixavam os cartões em branco */button.idc[aria-pressed="true"]{border-color:var(--g1,#f3c26e);box-shadow:0 0 0 2px rgba(var(--grgb,232,180,92),.4)}button.idc:active{transform:scale(.97)}
 .idcat{display:flex;align-items:center;gap:8px;margin:20px 0 0;font:700 16px/1.2 var(--serif)}.idcat svg{width:18px;height:18px;color:#f0b9c0}
 .qz{min-height:330px}.qz .qbar{display:flex;gap:4px;margin:4px 0 18px}.qz .qbar i{flex:1;height:4px;border-radius:4px;background:var(--surface-2)}.qz .qbar i.on{background:linear-gradient(90deg,#f0b9c0,var(--g1,#f3c26e))}
 .qz h2{font-size:25px;text-align:center;margin:8px 0 18px}
