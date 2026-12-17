@@ -513,7 +513,7 @@ body.noscroll{overflow:hidden}
 .hrow .tr i{background:linear-gradient(90deg,var(--c,var(--accent)),color-mix(in srgb,var(--c,var(--accent)) 60%,#fff));transform-origin:left;animation:ldgrowx .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0)*70ms)}
 .donutw{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .donut{width:136px;height:136px;flex:none;border-radius:50%;position:relative;animation:ldspin .9s cubic-bezier(.2,.8,.2,1) both;-webkit-mask:radial-gradient(circle,transparent 46px,#000 47px);mask:radial-gradient(circle,transparent 46px,#000 47px)}
-.donutc{position:relative;width:136px;height:136px;flex:none}.donutc span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:700 13px/1.2 var(--sans,system-ui);color:var(--dim)}.donutc span b{display:block;font:700 26px/1 var(--serif);color:var(--ink)}
+.donutc{position:relative;width:136px;height:136px;flex:none}.donutc>span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:700 13px/1.2 var(--sans,system-ui);color:var(--dim)}.donutc span b{display:block;font:700 26px/1 var(--serif);color:var(--ink)}
 .dleg{display:grid;gap:7px;flex:1;min-width:150px;font-size:14px}.dleg div{display:flex;align-items:center;gap:8px}.dleg i{width:12px;height:12px;border-radius:4px;flex:none}.dleg span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kpi{position:relative}.kpi small{display:block;font-size:12.5px;color:var(--dim);margin-top:2px;line-height:1.3}
 .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);grid-auto-columns:11px;gap:3px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
@@ -1846,7 +1846,7 @@ function yearStats(u, y){
   const best = lidos.map(x => ({b:x.b, r:(review(u, x.b.id) || {}).rating || 0})).sort((a, b) => b.r - a.r)[0];
   return {lidos, months, pages, genres:Object.entries(g).sort((a, b) => b[1] - a[1]), authors:Object.entries(au).sort((a, b) => b[1] - a[1]), avg:rs.length ? rs.reduce((a, r) => a + r.rating, 0) / rs.length : 0, dist, longest:byLen[0], shortest:byLen[byLen.length - 1], best, topMonth:months.indexOf(Math.max(...months))};
 }
-const CPAL = ['#f2b65c','#e8737a','#6cc3a0','#7cb8ee','#b9a3f0','#f29e6d','#9fd36a','#e59ad0'];
+const CPAL = ['#d4a83a','#c0653f','#8c9a5b','#c4848a','#d9c29a','#8a6a8e','#a0785a','#6f8f8a'];
 const LUSO = /saramago|pessoa|queir[oó]s|cam[oõ]es|lobo antunes|valter hugo m[aã]e|sophia de mello|agustina|torga|peixoto|afonso cruz|gon[cç]alo m\. tavares|l[ií]dia jorge|mia couto|pepetela|agualusa|clarice|machado de assis|jorge amado|paulo coelho|alencar|alu[ií]sio azevedo|cec[ií]lia meireles|drummond|graciliano|guimar[aã]es rosa|ondjaki|herculano|garrett|camilo castelo|florbela|richard zimler|rodrigues dos santos|raul brand[aã]o|ver[ií]ssimo/i;
 const CHAL = [
   ['Clássicos', 'Leia 3 clássicos', 3, L => L.filter(b => (b.genres || []).some(g => /cl[aá]ssic/i.test(g))).length],
