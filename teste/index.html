@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="131">
+<meta name="ld-web" content="132">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -916,7 +916,20 @@ const KEYS = {profiles:['id'],books:['id'],shelves:['user_id','book_id'],reviews
 const blank = () => { const d = {v:4,accounts:[],session:null,seeded:false,legacy:null,legacyDone:false,config:{url:'',key:''}}; TABLES.forEach(t => d[t] = []); return d; };
 let D = blank(), ME = null, backend = null, route = 'inicio', ui = {shelf:'todos', lib:'', sort:'recentes', feed:'todos', q:'', genre:'', results:null, busy:false, netNote:'', year:YEAR, authTab:'entrar', authErr:''};
 const same = (t, a, b) => KEYS[t].every(k => a[k] === b[k]);
-function put(t, row){ const L = D[t]; const i = L.findIndex(r => same(t, r, row)); let out; if (i >= 0) out = L[i] = Object.assign({}, L[i], row); else { out = Object.assign({}, row); L.push(out); } backend.write(t, 'upsert', out); return out; }
+// Linguagem ofensiva (insultos, racismo, homofobia, transfobia…): a mesma lista e as mesmas regras do servidor (public.ld_offensive).
+// Apanha acentos, leetspeak (v1ad0), letras repetidas (viaaado) e letras separadas (v.i.a.d.o). O servidor recusa na mesma se isto falhar.
+const offensive = (() => { const W = new Set(['viado','viadinho','viadao','viados','paneleiro','paneleiros','panasca','maricas','marica','maricon','sapatao','sapatona','boiola','baitola','traveco','travecos','fufa','fagot','fagots','fag','trany','kike','chink','spic','wetback','monhe','pretalhada','niga','nigas','nigaz','retardado','retardada','mongoloide','mongoloid','arombado','arombada','cabrao','vadia','fdp','kys','negrada','macacada']),
+  RAW = new Set(['nigger','niggers','faggot','faggots','tranny']), S = ['nigger','faggot','paneleiro','boiola','baitola','traveco'],
+  P = ['preto de merda','preta de merda','pretos de merda','macaco imundo','macaca imunda','volta pra africa','volta para africa','volta pra tua tera','raca inferior','judeu de merda','judeus de merda','cigano de merda','ciganos de merda','gay de merda','gays de merda','morte aos gays','morte aos pretos','heil hitler','sieg heil','filho da puta','filha da puta','filhos da puta','vai te foder','vai se foder','vai tomar no cu','cona da tua mae','puta que te pariu','kil yourself','kil urself'],
+  L = {0:'o', 1:'i', 3:'e', 4:'a', 5:'s', 7:'t', '@':'a', $:'s'};
+  return t => { const n1 = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[013457@$]/g, c => L[c]).replace(/[^a-z]+/g, ' ').trim(), toks = []; let run = '';
+    const flush = () => { if (run.length >= 3) toks.push(run); else toks.push(...run); run = ''; };
+    for (const w of n1.split(' ')) { if (!w) continue; if (w.length === 1) { run += w; continue; } flush(); toks.push(w); } flush();
+    let j = ' '; for (const w of toks) { const c = w.replace(/([a-z])\1+/g, '$1'); if (W.has(c) || RAW.has(w)) return true; j += c + ' '; }
+    const sq = n1.replace(/ /g, ''); return P.some(p => j.includes(' ' + p + ' ')) || S.some(x => sq.includes(x)); }; })();
+const OFF_MSG = 'Este texto tem linguagem ofensiva (insultos, racismo, homofobia…). Reescreva-o, por favor.';
+const OFF_COLS = {activity_comments:['body'], club_posts:['body'], reviews:['body'], activities:['body'], clubs:['name'], profiles:['name', 'handle', 'bio']};
+function put(t, row){ const L = D[t]; const i = L.findIndex(r => same(t, r, row)); let out; if ((OFF_COLS[t] || []).some(k => row[k] != null && row[k] !== (i >= 0 ? L[i][k] : null) && offensive(row[k]))) { toast(OFF_MSG); throw new Error('CONTEUDO_OFENSIVO'); } if (i >= 0) out = L[i] = Object.assign({}, L[i], row); else { out = Object.assign({}, row); L.push(out); } backend.write(t, 'upsert', out); return out; }
 function del(t, match){ D[t] = D[t].filter(r => !same(t, r, match)); backend.write(t, 'delete', match); }
 
 /* ---------- Armazenamento no aparelho ---------- */
@@ -968,7 +981,7 @@ const handleFrom = s => handleClean(norm(s).replace(/ /g, ''));
 const handleErr = h => !/^[a-z0-9_.]{3,24}$/.test(h) ? 'O @ precisa de 3 a 24 caracteres: letras, números, ponto ou _.' : D.profiles.some(p => p.handle === h && (!ME || p.id !== ME.id)) ? 'Esse @ já está em uso. Experimente outro.' : '';
 const handleLock = p => { const t = p && p.handle_changed_at ? Date.parse(p.handle_changed_at) + 30 * DAY : 0; return t > NOW() ? new Date(t) : null; };
 const dayFmt = d => new Intl.DateTimeFormat('pt-PT', {day:'numeric', month:'long'}).format(d);
-const handleMsg = e => { const m = /HANDLE_WAIT:(\d{4}-\d\d-\d\d)/.exec(e.message || ''); return m ? 'Só pode voltar a trocar o @ a ' + dayFmt(new Date(m[1] + 'T12:00:00')) + '.' : e.code === '23505' ? 'Esse @ já está em uso. Experimente outro.' : (e.message || 'Não foi possível trocar o @.'); };
+const handleMsg = e => { if (/CONTEUDO_OFENSIVO/.test(e.message || '')) return OFF_MSG; const m = /HANDLE_WAIT:(\d{4}-\d\d-\d\d)/.exec(e.message || ''); return m ? 'Só pode voltar a trocar o @ a ' + dayFmt(new Date(m[1] + 'T12:00:00')) + '.' : e.code === '23505' ? 'Esse @ já está em uso. Experimente outro.' : (e.message || 'Não foi possível trocar o @.'); };
 function newProfile(id, name, email, want){ want = handleClean(want); let base = handleFrom(name || email.split('@')[0]); if (base.length < 3) base = (base + 'leitor').slice(0, 24); let h = base, n = 1; if (want && !handleErr(want)) h = want; else while (D.profiles.some(p => p.handle === h)) h = base.slice(0, 21) + (++n);
   const cols = ['#6e1a2e','#1f4e79','#7a4a12','#2d5a4a','#5b3a7a','#9a3412']; return {id,name:(name||'').trim()||email.split('@')[0],handle:h,bio:'',color:cols[Math.floor(Math.random()*cols.length)],annual_goal:12,created_at:iso(NOW())}; }
 function upsertSeedBooks(){ CATALOG.forEach(b => { if (!book(b.id)) D.books.push(Object.assign({}, b)); }); }
@@ -1099,7 +1112,7 @@ function Supa(url, key){
       row = op === 'delete' ? row : sbRow(t, row);
       // Fila em série: garante que o livro existe antes da linha da estante que o refere.
       this.q = (this.q || Promise.resolve()).then(() => op === 'delete' ? sb.from(t).delete().match(row) : sb.from(t).upsert(row, ON_CONFLICT[t] ? {onConflict:ON_CONFLICT[t]} : undefined))
-        .then(r => { if (r && r.error) toast('Não foi possível guardar: ' + r.error.message); }, () => toast('Sem ligação. Tente de novo.'));
+        .then(r => { if (r && r.error) toast(/CONTEUDO_OFENSIVO/.test(r.error.message) ? OFF_MSG : 'Não foi possível guardar: ' + r.error.message); }, () => toast('Sem ligação. Tente de novo.'));
     },
     // A data de nascimento vai nos dados privados da conta (user_metadata), não na tabela pública de perfis.
     async signUp(email, pass, name, birth, handle){ if (handle) { const r = await sb.rpc('handle_available', {h:handle}); if (!r.error && r.data === false) throw new Error('Esse @ já está em uso. Experimente outro.'); }
@@ -2754,8 +2767,8 @@ const myClubs = () => (D.clubs || []).filter(c => (D.club_members || []).some(m 
 const clubMembers = id => (D.club_members || []).filter(m => m.club_id === id);
 function clubProg(c, u){ const b = book(c.book_id), e = shelfOf(u).find(s => s.book_id === c.book_id); if (!b || !e) return 0; if (e.status === 'lido') return 100; return b.pages ? Math.min(100, Math.round((e.progress || 0) / b.pages * 100)) : 0; }
 function clubLocal(c){ D.clubs = (D.clubs || []).filter(x => x.id !== c.id).concat(c); if (!(D.club_members || []).some(m => m.club_id === c.id && m.user_id === ME.id)) D.club_members.push({club_id:c.id, user_id:ME.id, joined_at:new Date().toISOString()}); saveDevice(); }
-function clubErr(e){ const m = (e && e.message) || ''; return /PLUS_REQUIRED/.test(m) ? 'Criar clubes é uma vantagem do Plus.' : /CLUB_NOT_FOUND/.test(m) ? 'Não há nenhum clube com esse código.' : /CLUB_FULL/.test(m) ? 'Este clube já está cheio (30 pessoas).' : /TOO_MANY/.test(m) ? 'Já criou o máximo de 20 clubes.' : 'Não foi possível: ' + m; }
-async function clubCreate(name, bookId){ if (backend.clubCreate) return backend.clubCreate(name, bookId); if (!isPlus(ME.id)) throw new Error('PLUS_REQUIRED');
+function clubErr(e){ const m = (e && e.message) || ''; return /CONTEUDO_OFENSIVO/.test(m) ? OFF_MSG : /PLUS_REQUIRED/.test(m) ? 'Criar clubes é uma vantagem do Plus.' : /CLUB_NOT_FOUND/.test(m) ? 'Não há nenhum clube com esse código.' : /CLUB_FULL/.test(m) ? 'Este clube já está cheio (30 pessoas).' : /TOO_MANY/.test(m) ? 'Já criou o máximo de 20 clubes.' : 'Não foi possível: ' + m; }
+async function clubCreate(name, bookId){ if (offensive(name)) throw new Error('CONTEUDO_OFENSIVO'); if (backend.clubCreate) return backend.clubCreate(name, bookId); if (!isPlus(ME.id)) throw new Error('PLUS_REQUIRED');
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code; do { code = Array.from({length:6}, () => abc[Math.random() * 32 | 0]).join(''); } while (D.clubs.some(c => c.code === code));
   const c = put('clubs', {id:uuid(), name, book_id:bookId, owner_id:ME.id, code, created_at:new Date().toISOString()}); put('club_members', {club_id:c.id, user_id:ME.id, joined_at:new Date().toISOString()}); return c; }
 async function clubJoin(code){ code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (backend.clubJoin) return backend.clubJoin(code);
@@ -2773,7 +2786,7 @@ function newClubSheet(){ if (needPlus(PLUS_WHY.clubs)) return; const bs = shelfO
 function joinClubSheet(){ openSheet('<h2>Entrar num clube</h2><p class="dim">Peça o código a quem criou o clube. Entrar é grátis.</p><form id="jform"><label class="f" for="jc">Código do clube</label><input class="in" id="jc" maxlength="8" required autocapitalize="characters" autocomplete="off" placeholder="Ex.: K7QM2P" style="text-transform:uppercase;letter-spacing:.15em"><button class="btn" style="width:100%;margin-top:14px">Entrar no clube</button></form>'); }
 
 const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', {day:'numeric', month:'short'});
-async function clubSet(c, patch){ Object.assign(c, patch); saveDevice(); if (backend.clubUpdate) { try { await backend.clubUpdate(c.id, patch); } catch (e) { toast('Não foi possível guardar: ' + e.message); return false; } } else put('clubs', c); return true; }
+async function clubSet(c, patch){ if (patch.name != null && offensive(patch.name)) { toast(OFF_MSG); return false; } Object.assign(c, patch); saveDevice(); if (backend.clubUpdate) { try { await backend.clubUpdate(c.id, patch); } catch (e) { toast('Não foi possível guardar: ' + e.message); return false; } } else put('clubs', c); return true; }
 function clubPost(cid, body, page){ put('club_posts', {id:uuid(), club_id:cid, user_id:ME.id, body:String(body).slice(0, 1000), created_at:new Date().toISOString(), page:page || null}); }
 function clubSheet(id, fresh){ const c = (D.clubs || []).find(x => x.id === id); if (!c) return; openClubId = id; openBookId = null; openPersonId = null;
   const b = book(c.book_id), owner = c.owner_id === ME.id, myE = b ? entry(ME.id, b.id) : null, myPage = myE ? (myE.status === 'lido' ? 1e9 : +myE.progress || 0) : 0;
