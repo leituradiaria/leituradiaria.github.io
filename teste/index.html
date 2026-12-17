@@ -3217,8 +3217,8 @@ addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
   if (f.id === 'cpsf') { const q = $('#cpsq').value.trim(), out = $('#cpsr'), id = f.dataset.id; if (!q || !out) return; out.innerHTML = '<p class="dim sm" style="margin-top:12px">A procurar…</p>';
-    const rs = await Promise.allSettled([searchApple(q), searchGoogle(q), searchOpenLibrary(q)]), seen = new Set(), list = [];
-    rs.forEach(r => r.status === 'fulfilled' && r.value.forEach(b => { const k = norm(b.title) + '|' + norm(b.author || '').split(' ')[0]; if (!b.title || seen.has(k) || cpVoted(id, b) || shelfOf(ME.id).some(x => x.status === 'lido' && book(x.book_id) && norm(book(x.book_id).title) === norm(b.title))) return; seen.add(k); remote[b.id] = remote[b.id] || b; list.push(b); }));
+    const rs = await Promise.allSettled([searchBertrand(q), searchApple(q), searchGoogle(q), searchOpenLibrary(q)]), seen = new Set(), list = [];
+    rs.forEach(r => r.status === 'fulfilled' && r.value.forEach(b => { const k = norm(String(b.title).split(/[:(]/)[0]); if (!b.title || /study guide|summary|resumo/i.test(b.title) || seen.has(k) || cpVoted(id, b) || shelfOf(ME.id).some(x => x.status === 'lido' && book(x.book_id) && norm(book(x.book_id).title) === norm(b.title))) return; seen.add(k); remote[b.id] = remote[b.id] || b; list.push(b); }));
     if ($('#cpsr') === out) out.innerHTML = list.length ? '<div class="card list" style="margin-top:12px">' + list.slice(0, 12).map(b => cpRow(id, b)).join('') + '</div>' : '<p class="dim sm" style="margin-top:12px">Não encontrámos «' + esc(q) + '».</p>'; return; }
   if (f.id === 'repform') { const bt = f.querySelector('button.gold'); if (bt) bt.disabled = true; await sendReport(); if (bt) bt.disabled = false; return; }
   if (f.id === 'sform') { ui.q = $('#q').value; ui.genre = ''; runSearch(); }
