@@ -606,6 +606,19 @@ button.idc[aria-pressed="false"]{opacity:.55;filter:saturate(.4)}button.idc[aria
 .bk .gn,.fcard .gn,.gtag,.stag,.hbadge{font-size:12px}
 .tabs-gap,.seg{gap:6px}
 .pset h3:first-child{margin-top:4px}
+
+/* Cor da app escolhida (data-tint): o que era dourado fixo passa a seguir a cor; sem data-tint fica o âmbar original. O selo Plus e os planos ficam dourados de propósito. */
+:root[data-look="3d"][data-tint] h1,:root[data-look="3d"][data-tint] .hello{background-image:linear-gradient(92deg,#fff 10%,var(--g1) 55%,var(--accent) 95%)}
+:root[data-look="3d"][data-tint] .yr{color:var(--g1)}:root[data-look="3d"][data-tint] .yr::after{background:linear-gradient(90deg,rgba(var(--grgb),.5),transparent)}
+:root[data-look="3d"][data-tint] :focus-visible{outline-color:var(--accent)}
+:root[data-look="3d"][data-tint] .ring{filter:drop-shadow(0 0 18px rgba(var(--grgb),.18))}
+:root[data-look="3d"][data-tint] .hbadge{background:linear-gradient(90deg,var(--g1),var(--g2));color:var(--go-ink);box-shadow:0 4px 14px -4px rgba(var(--grgb),.8)}
+:root[data-look="3d"][data-tint] .medal{background:var(--g3);color:var(--g1);box-shadow:0 0 0 2px rgba(var(--grgb),.5),0 8px 18px -6px rgba(0,0,0,.8)}
+:root[data-look="3d"][data-tint] .bd.off .medal{background:var(--surface-2);color:var(--dim)}
+:root[data-look="3d"][data-tint] .av.gold{box-shadow:0 0 0 1.5px var(--accent)}
+:root[data-look="3d"][data-tint] .quote{border-left-color:var(--accent)}:root[data-look="3d"][data-tint] .ccode{color:var(--accent)}:root[data-look="3d"][data-tint] .cpost.me{background:rgba(var(--grgb),.14)}
+:root[data-look="3d"][data-tint] .toast .undo{color:var(--g1)}:root[data-look="3d"][data-tint] .switch i::after{border-color:var(--go)}
+
 </style>
 </head>
 <body>
