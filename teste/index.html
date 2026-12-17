@@ -96,7 +96,7 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 .ring{background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:var(--r);padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
 .ring svg{width:96px;height:96px}
 .ring b{font-family:var(--serif);font-size:15px}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.syntext p.syncap{font-size:12.5px;line-height:1.5;letter-spacing:.05em;font-weight:700;color:var(--accent)}
 .stats{display:flex;margin-top:16px;border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}.stats>*{flex:1;min-width:0;padding:10px 2px;text-align:center;background:none;border:0;font:inherit;font-size:12.5px;color:var(--dim)}.stats>*+*{border-left:1px solid var(--line)}.stats b{display:block;font:700 22px/1.15 var(--serif);color:var(--ink)}.stats button{cursor:pointer;min-height:48px}.stats button:active{background:rgba(255,255,255,.06)}
 :root[data-look="3d"] .stats{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12)}:root[data-look="3d"] .stats>*+*{border-color:rgba(255,255,255,.12)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:13.5px;white-space:nowrap}
@@ -2015,12 +2015,12 @@ async function translateSyn(b, btn){ const k = trK(b), kb = ccKey(b), t = b.syno
     b.trOn = true; const el = $('#syn'); if (el) el.innerHTML = synopsis(b);
   } catch (e) { toast(/quota/.test(e.message) ? 'O tradutor está ocupado. Tente mais tarde.' : 'Não foi possível traduzir agora.'); if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Traduzir'; } }
 }
-// sinopses que vêm TODAS EM MAIÚSCULAS das livrarias passam a frases normais (nomes próprios ficam em minúscula)
-const capsFix = x => x.length < 20 || /\p{Ll}/u.test(x) ? x : x.toLowerCase().replace(/(^|[.!?…]\s+|[«"]\s*)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
+// parágrafos TODOS EM MAIÚSCULAS (chamadas das editoras) ficam pequenos e dourados, sem perder as maiúsculas dos nomes
+const capsFix = x => x.length >= 12 && !/\p{Ll}/u.test(x);
 function synopsis(b, done){
   const t = b.synopsis || b.description || '';
   if (!t) return b.synFetched === 2 || done ? '<p class="dim sm" style="margin:20px 0 0">Ainda não há sinopse para este livro.</p>' : '<p class="dim sm" style="margin:20px 0 0">A procurar a sinopse…</p>';
-  const tr = b.trOn !== false && TRC[trK(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p>' + esc(capsFix(x)) + '</p>').join('');
+  const tr = b.trOn !== false && TRC[trK(b)], show = tr || t, long = show.length > 320, paras = show.split(/\n+/).filter(Boolean).map(x => '<p' + (capsFix(x) ? ' class="syncap"' : '') + '>' + esc(x) + '</p>').join('');
   const trBtn = tr ? '<div class="sm dim" style="margin-top:8px">Tradução automática · <button class="lnk" data-act="untranslate">Ver original</button></div>'
     : enText(t) && lang() !== 'en' ? '<div class="sm" style="margin-top:8px"><button class="lnk" data-act="translate">Traduzir</button>' + (ME && !isPlus(ME.id) ? (trLeft() == null ? (loadTrLeft(), '') : ' <span class="dim">· ' + (trLeft() ? 'restam ' + trLeft() + ' este mês' : 'sem traduções grátis este mês') + '</span>') : '') + '</div>' : '';
   return '<section class="syn' + (long ? ' clip' : '') + '"><h3>Sinopse</h3><div class="syntext">' + paras + '</div>' + (long ? '<button class="more" data-act="synmore">Ler mais</button>' : '') + trBtn + (b.synopsis && b.synSrc && !tr ? '<div class="sm dim" style="margin-top:6px">Fonte: ' + esc(b.synSrc) + '</div>' : '') + '</section>';
