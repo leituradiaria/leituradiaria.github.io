@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="137">
+<meta name="ld-web" content="138">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -2163,7 +2163,7 @@ function viewEstante(){
   const EMPTY = {todos:'A sua biblioteca está vazia. Procure um livro em Explorar e toque em + para o guardar aqui.',lendo:'Nenhum livro em leitura. Abra um livro e toque em “A ler”.',quero:'A sua lista de desejos está vazia. Guarde livros em Explorar.',lido:'Ainda sem livros lidos. O primeiro vale uma conquista!'};
   return '<div class="wrap screen" style="padding-top:calc(20px + env(safe-area-inset-top))"><div class="row" style="margin-bottom:14px"><h1 style="font-size:30px;text-wrap:balance">A minha biblioteca</h1><span class="sp"></span><button class="bell" style="width:44px;height:44px" data-act="libsearch" aria-label="Procurar na minha biblioteca" aria-expanded="' + !!(ui.libOpen || ui.lib) + '">' + ic('search') + '</button></div>' +
     epubShelf() + '<label class="card epcard" style="width:100%;text-align:left;margin-bottom:6px;cursor:pointer"><span class="medal">' + ic('book') + '</span><div style="flex:1"><b>Ler um livro meu</b><div class="sm dim">EPUB, MOBI, AZW3 (Kindle), FB2 ou CBZ sem proteção anticópia. Fica só neste telemóvel.</div></div>' + ic('chev') + '<input type="file" id="epubf" accept=".epub,.mobi,.azw,.azw3,.fb2,.fbz,.cbz,application/epub+zip,application/x-mobipocket-ebook,application/octet-stream" hidden></label>' +
-    (EPUB_IDS().length ? '' : '<div style="text-align:center;margin:0 0 14px"><button class="lnk sm" style="min-height:44px" data-act="epubdemo">Experimentar com um livro de exemplo</button></div>') +
+    
     '<div class="seg">' + [['todos','Todos'],['lendo','A ler'],['quero','Quero ler'],['lido','Lidos']].map(([k, l]) => '<button data-act="shelf" data-v="' + k + '" aria-pressed="' + (ui.shelf === k) + '">' + l + ' ' + (k === 'todos' ? mine.length : c(k)) + '</button>').join('') + '</div>' +
     (ui.libOpen || ui.lib ? '<div class="search" style="margin-top:12px;box-shadow:none">' + ic('search') + '<input id="libq" type="search" name="libq" autocomplete="off" placeholder="Procurar na minha biblioteca…" value="' + esc(ui.lib) + '" aria-label="Procurar na minha biblioteca"></div>' : '') +
     '<div class="row" style="margin:16px 0"><span class="dim sm">' + plural(list.length, 'livro', 'livros') + '</span><span class="sp"></span><label class="sm dim" for="sort">Ordenar</label><select id="sort" class="in" style="width:auto;min-height:44px;padding:6px 10px">' +
