@@ -1895,7 +1895,7 @@ function loadSharedCovers(){ const last = +localStorage.getItem('ld-covers-at') 
   coverSb.from('covers').select('k,url').order('at', {ascending:false}).limit(10000).then(({data}) => { if (!data) return; data.forEach(r => { if (!CC[r.k]) CC[r.k] = r.url; }); ccSave(); localStorage.setItem('ld-covers-at', String(Date.now())); fillCovers(); warmVisible(); }, () => {}); }
 function shareCover(b, url){} // as capas partilhadas só são gravadas pelo servidor (função capas), para ninguém poder trocar capas dos outros
 // Pré-carrega as imagens: quando a capa aparece no ecrã, já está no cache do telemóvel.
-const warmed = new Set(); function warm(u){ if (!u || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
+const warmed = new Set(); function warm(u){ if (!u || BLOCKED_CV.test(u) || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
 function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.querySelector('img')) return; const b = book(el.dataset.cb) || remote[el.dataset.cb]; if (b && !b.cover_url && CC[ccKey(b)]) el.outerHTML = cover(b, el.getAttribute('style')); }); }
 function warmVisible(){ const go = () => { const h = D.hot4 || {}; let h0 = {}; try { h0 = HOT0[apCC()] || {}; } catch (e) {} [].concat(h.hot || [], h0.hot || [], h.fresh || [], h0.fresh || [], (D.books || []).slice(0, 200)).forEach(b => { if (!b) return; const u = b.cover_url || CC[ccKey(b)]; if (u) warm(u); }); };
   if (window.requestIdleCallback) requestIdleCallback(go, {timeout:1500}); else setTimeout(go, 300); }
@@ -1941,7 +1941,7 @@ function fxRun(keep){ if (keep) return; fxLib().then(ok => { if (!ok) return; re
     if (cv.length) gsap.from(cv, {opacity:0, y:26, scale:.94, rotate:-1.5, duration:.6, stagger:.05, ease:'back.out(1.4)', clearProps:'opacity,transform'});
   });
   setTimeout(() => ScrollTrigger.refresh(), 600); }); }); }
-function coverFound(b, url){ b.cover_url = url; b.autoCover = true; b.cv = 2; b.noCover = false; CC[ccKey(b)] = url; ccSave(); warm(url); if (book(b.id)) saveDevice();
+function coverFound(b, url){ if (BLOCKED_CV.test(url)) return; b.cover_url = url; b.autoCover = true; b.cv = 2; b.noCover = false; CC[ccKey(b)] = url; ccSave(); warm(url); if (book(b.id)) saveDevice();
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); }); }
 function srvFlush(){ if (!srvQ.length) return; if (srvRun >= 2) { srvT = setTimeout(srvFlush, 400); return; }
   const batch = srvQ.splice(0, 40); srvRun++; if (srvQ.length) srvT = setTimeout(srvFlush, 100);
