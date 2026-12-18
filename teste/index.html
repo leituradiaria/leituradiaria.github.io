@@ -290,6 +290,10 @@ nav.tabs a[aria-current=page]{color:var(--ink);background:var(--surface-2)}
 .epstrip .epi{position:relative;flex:none}
 .epstrip.anim .epi{animation:epin .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}
 .epstrip.anim .rpb i{transform-origin:left;animation:epbar .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms + .25s)}
+.fresh .cover{animation:freshin .75s cubic-bezier(.2,1.25,.35,1) both,freshglow 1.8s .45s ease-out}
+@keyframes freshin{0%{opacity:0;transform:translateY(-36px) scale(.7) rotate(-6deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes freshglow{0%{box-shadow:0 0 0 0 rgba(232,182,90,.85)}100%{box-shadow:0 0 0 18px rgba(232,182,90,0)}}
+@media (prefers-reduced-motion:reduce){.fresh .cover{animation:none!important}}
 @keyframes epin{from{opacity:0;transform:translateX(24px) rotate(2deg)}to{opacity:1;transform:none}}
 @keyframes epbar{from{transform:scaleX(0)}to{transform:none}}
 .epstrip .epi .cover{transition:transform .18s ease,box-shadow .18s ease}
@@ -1345,8 +1349,12 @@ function logActivity(type, bid, extra){
   put('activities', row);
 }
 function ensureBook(b){ if (!book(b.id)) put('books', b); else if (b.source !== 'catalogo' && backend.name === 'supabase') put('books', b); return book(b.id); }
+/* livros acabados de entrar numa prateleira: animam uma vez, quando ficam à vista (sem folha aberta por cima) */
+const FRESH = new Map();
+function applyFresh(){ if (!FRESH.size || route !== 'estante' || $('#sheet.on') || document.documentElement.classList.contains('reading')) return; const app = $('#app');
+  FRESH.forEach((t, id) => { if (Date.now() - t > 6e4) return FRESH.delete(id); const els = app.querySelectorAll('[data-id="' + CSS.escape(id) + '"]'); if (!els.length) return; FRESH.delete(id); els.forEach(e => { e.classList.remove('fresh'); void e.offsetWidth; e.classList.add('fresh'); }); }); }
 function setShelf(bid, status){
-  const b = book(bid), cur = entry(ME.id, bid), t = iso(NOW()); if (!b) return;
+  const b = book(bid), cur = entry(ME.id, bid), t = iso(NOW()); if (!b) return; if (status && (!cur || cur.status !== status)) FRESH.set(bid, Date.now());
   if (b.id.startsWith('seed:') && backend.name === 'supabase') put('books', b);
   if (!status) { if (!cur) return; const prev = Object.assign({}, cur); del('shelves', {user_id:ME.id,book_id:bid}); const prevRev = D.reviews.find(r => r.user_id === ME.id && r.book_id === bid); if (prevRev) del('reviews', {user_id:ME.id, book_id:bid}); const prevLogs = D.reading_logs.filter(l => l.user_id === ME.id && l.book_id === bid); prevLogs.forEach(l => del('reading_logs', {id:l.id}));D.activities.filter(a => a.user_id === ME.id && a.book_id === bid).forEach(a => del('activities', {id:a.id})); toast('Removido da estante.', () => { put('shelves', prev); if (prevRev) put('reviews', prevRev); prevLogs.forEach(l => put('reading_logs', l)); after(); toast('Livro reposto, com o progresso que tinha.'); }); return after(); }
   const row = {user_id:ME.id,book_id:bid,status,progress:cur ? cur.progress || 0 : 0,started_at:cur ? cur.started_at : null,finished_at:cur ? cur.finished_at : null,added_at:cur ? cur.added_at || cur.started_at || cur.updated_at : t,updated_at:t};
@@ -1534,7 +1542,7 @@ async function epubImport(buf, name, sample){ const ext = (String(name || '').ma
   if (!b) b = ensureBook({id:'imp:' + uuid(), title, author, year:null, pages, genres:[], description:'', cover_key:'', cover_url:'', isbn:'', source:'EPUB'}); await epubCover(bk, b);
   try { await epubPut(b.id, buf); localStorage.setItem('ld-epub-ext:' + b.id, ext); } catch (e) { toast('Não há espaço neste telemóvel para guardar o livro.'); return; }
   const cur = entry(ME.id, b.id); if (!sample && (!cur || cur.status === 'quero')) setShelf(b.id, 'lendo');
-  if (sample !== 'quiet') readerOpen(b.id); return b.id; }
+  FRESH.set(b.id, Date.now()); if (sample !== 'quiet') readerOpen(b.id); return b.id; }
 /* ?amostras: põe 4 livros de teste em «Continuar a ler» (só neste telemóvel, não vão para a estante nem para os amigos) */
 async function loadAmostras(){ for (let i = 0; i < 60 && !(typeof ME !== 'undefined' && ME && ME.id && D && D.books); i++) await new Promise(r => setTimeout(r, 500));
   const pct = [.12, .47, .73, .3]; let n = 0;
@@ -2271,7 +2279,7 @@ function openSheet(html){ const s = $('#sheet'), was = s.classList.contains('on'
   s.innerHTML = '<div class="grab"></div><button class="x" data-act="close" aria-label="Fechar">' + ic('x') + '</button>' + html + (ui.backSet ? '<button class="btn ghost sm" style="margin-top:16px" data-act="settings">Voltar às Definições</button>' : ''); s.classList.add('on'); $('#scrim').classList.add('on');
   const h = s.querySelector('h2'); s.setAttribute('aria-label', h ? h.textContent : 'Detalhes'); $('#app').inert = true; $('#tabs').inert = true; document.body.style.overflow = 'hidden';
   if (was) s.scrollTop = st; else { s.scrollTop = 0; s.querySelector('.x').focus({preventScroll:true}); } }
-function closeSheet(){ ui.backSet = false; const s = $('#sheet'); const was = s.classList.contains('on'); s.classList.remove('on'); $('#scrim').classList.remove('on'); openBookId = openPersonId = null; $('#app').inert = false; $('#tabs').inert = false; document.body.style.overflow = '';
+function closeSheet(){ ui.backSet = false; const s = $('#sheet'); const was = s.classList.contains('on'); s.classList.remove('on'); $('#scrim').classList.remove('on'); openBookId = openPersonId = null; $('#app').inert = false; $('#tabs').inert = false; document.body.style.overflow = ''; setTimeout(applyFresh, 120);
   if (was && sheetReturn) { let el = sheetReturn; if (!document.contains(el) && el.dataset && el.dataset.id) el = document.querySelector('[data-act="' + el.dataset.act + '"][data-id="' + CSS.escape(el.dataset.id) + '"]'); if (el && document.contains(el)) el.focus({preventScroll:true}); } sheetReturn = null; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) { e.preventDefault(); closeSheet(); } });
 const sheetOpen = () => $('#sheet').classList.contains('on');
@@ -3108,7 +3116,7 @@ function render(){ if ($('#sheet.on .setsheet')) setTimeout(settingsSheet, 0);
   const y = scrollY, keep = app.dataset.route === route;
   app.innerHTML = '<main>' + ({inicio:viewInicio, explorar:viewExplorar, estante:viewEstante, numeros:viewNumeros, perfil:viewPerfil}[route] || viewInicio)() + '</main>';
   app.dataset.route = route; if (keep) scrollTo(0, y); else scrollTo(0, 0); fxRun(keep);
-  if (keep) app.querySelectorAll('.screen').forEach(s => s.style.animation = 'none'); app.classList.toggle('still', keep);
+  if (keep) app.querySelectorAll('.screen').forEach(s => s.style.animation = 'none'); app.classList.toggle('still', keep); applyFresh();
 }
 function go(){ const h = location.hash.slice(1); route = TABS.some(t => t[0] === h) ? h : 'inicio'; closeRetro(); closeSheet(); render(); }
 /* Idioma: português (padrão) ou inglês. A tradução é feita no ecrã, frase a frase, sem tocar nos títulos e sinopses dos livros. */
