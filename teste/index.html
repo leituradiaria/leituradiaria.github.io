@@ -650,7 +650,7 @@ html.reading .sheet:not(.on){box-shadow:none;visibility:hidden}
 .rtoc.on{display:flex;align-items:center;color:var(--accent);font-weight:700}.rtoc small{margin-left:auto;padding-left:10px;font-size:12px;font-weight:600;opacity:.8}
 .epstrip{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;margin-bottom:8px;scrollbar-width:none}.epstrip button{flex:none;width:84px;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.epstrip small{font-size:12px;color:var(--dim)}
 .rpb{display:block;height:5px;border-radius:3px;background:rgba(128,128,128,.28);overflow:hidden;margin:6px 0 2px}.rpb i{display:block;height:100%;background:var(--accent)}
-.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.rgrid div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}.rgrid b{display:block;font:700 24px/1.1 system-ui,-apple-system,sans-serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em}.rgrid small{display:block;font-size:13px;color:var(--dim);margin-top:6px;line-height:1.25}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.rgrid div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.rgrid b{display:block;font:700 18px/1.15 system-ui,-apple-system,sans-serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em}.rgrid small{display:block;font-size:13px;color:var(--dim);margin-top:6px;line-height:1.25}
 .epcard{display:flex;align-items:center;gap:12px;padding:12px 14px}.epcard .medal{width:40px;height:40px}.epcard>svg{width:18px;height:18px;flex:none;color:var(--dim)}
 #reader .rbar{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;align-items:center;gap:2px;padding:calc(4px + env(safe-area-inset-top)) 6px 4px;background:inherit;box-shadow:0 1px 0 rgba(128,128,128,.25);transition:opacity .2s,transform .2s}
 #reader button svg{width:22px;height:22px;flex:none}
@@ -1541,7 +1541,7 @@ async function readerOpen(id){ const b = book(id); let buf = null; try { buf = a
     '<div class="rfoot"><input type="range" id="rprog" min="0" max="1000" value="0" aria-label="Posição no livro"><span id="rpos">0%</span></div>';
   document.documentElement.classList.add('reading');
   const view = document.createElement('foliate-view'); $('#rview').appendChild(view);
-  RD = {id, view, hl, frac:0, sel:null, s0:rstatOf(id), t:Date.now(), at:Date.now(), ms:0, turns:0};
+  RD = {id, view, hl, frac:0, sel:null, s0:rstatOf(id), t:Date.now(), at:Date.now(), ms:0, turns:0, tms:0};
   view.addEventListener('external-link', e => e.preventDefault()); // links de fora do livro não abrem nada
   view.addEventListener('relocate', e => { if (!RD) return; if (RD.cfi) readerTick(1); const d = e.detail; RD.frac = d.fraction || 0; RD.idx = d.section ? d.section.current : 0; RD.cfi = d.cfi; RD.toc = d.tocItem; readerPos(); clearTimeout(RD.st); RD.st = setTimeout(readerSave, 500); });
   view.addEventListener('load', e => { const {doc, index} = e.detail; doc.addEventListener('selectionchange', () => readerSel(doc, index)); doc.addEventListener('click', ev => { const f = doc.defaultView.frameElement; readerTap(ev, (f ? f.getBoundingClientRect().left : 0) + ev.clientX, doc); }); });
@@ -1594,11 +1594,11 @@ function readerPos(){ if (!RD) return; const p = $('#rpos'), r = $('#rprog'), hd
 const RFAM = {leitura:"'Iowan Old Style','Charter','Bitstream Charter','Literata','Noto Serif','Droid Serif',Georgia,serif", serif:"Georgia,'Times New Roman',serif", sans:"-apple-system,system-ui,Roboto,'Segoe UI',sans-serif"};
 const rstatOf = id => { try { return JSON.parse(localStorage.getItem('ld-epub-st:' + id) || '{}'); } catch (e) { return {}; } };
 // shortcut: pausas de mais de 3 min não contam como leitura; não sabe se a pessoa largou o telemóvel antes disso
-function readerTick(turn){ const now = Date.now(), dt = now - RD.t; RD.t = now; if (dt < 18e4) RD.ms += dt; RD.turns += turn; }
+function readerTick(turn){ const now = Date.now(), dt = now - RD.t; RD.t = now; if (dt < 18e4) RD.ms += dt; if (turn && dt >= 3e3 && dt < 18e4) { RD.turns++; RD.tms += dt; } }
 function readerSave(){ if (!RD) return; if (RD.cfi) localStorage.setItem('ld-epub-cfi:' + RD.id, RD.cfi); const s = RD.s0;
-  localStorage.setItem('ld-epub-st:' + RD.id, JSON.stringify({ms:(s.ms || 0) + RD.ms, turns:(s.turns || 0) + RD.turns, ses:(s.ses || 0) + 1, pct:RD.frac > .985 ? 1 : RD.start || 0, at:RD.at})); }
-function readerStats(){ if (!RD) return; readerTick(0); const b = book(RD.id), s = RD.s0, ms = (s.ms || 0) + RD.ms, tn = (s.turns || 0) + RD.turns, ses = (s.ses || 0) + 1, min = ms / 6e4, R = RD.view.renderer,
-    n = R && R.pages > 2 ? R.pages - 2 : 0, i = n ? Math.min(n, Math.max(1, R.page)) : 0, p = RD.frac > .985 ? 1 : RD.start || 0, per = tn > 4 ? ms / tn / 6e4 : 0;
+  localStorage.setItem('ld-epub-st:' + RD.id, JSON.stringify({ms:(s.ms || 0) + RD.ms, turns:(s.turns || 0) + RD.turns, tms:(s.tms || 0) + RD.tms, ses:(s.ses || 0) + 1, pct:RD.frac > .985 ? 1 : RD.start || 0, at:RD.at})); }
+function readerStats(){ if (!RD) return; readerTick(0); const b = book(RD.id), s = RD.s0, ms = (s.ms || 0) + RD.ms, tn = (s.turns || 0) + RD.turns, tms = (s.tms || 0) + RD.tms, ses = (s.ses || 0) + 1, min = ms / 6e4, R = RD.view.renderer,
+    n = R && R.pages > 2 ? R.pages - 2 : 0, i = n ? Math.min(n, Math.max(1, R.page)) : 0, p = RD.frac > .985 ? 1 : RD.start || 0, per = tn >= 5 && tms ? tms / tn / 6e4 : 0;
   const t = m => m < 1 ? '0 min' : m < 60 ? Math.round(m) + ' min' : (m / 60).toFixed(1).replace('.', ',') + ' h',
     bar = (l, x) => '<div class="row sm" style="margin-top:12px"><span>' + l + '</span><span class="sp"></span><b>' + Math.round(x * 100) + '%</b></div><div class="rpb"><i style="width:' + Math.round(x * 100) + '%"></i></div>',
     box = (v, l) => '<div><b>' + v + '</b><small>' + l + '</small></div>';
@@ -1610,11 +1610,12 @@ function readerStats(){ if (!RD) return; readerTick(0); const b = book(RD.id), s
 async function epubCover(bk, b){ if (!b || b.cover_url || !bk || !bk.getCover) return; try { const bl = await bk.getCover(); if (!bl) return;
   const im = await createImageBitmap(bl), w = Math.min(240, im.width), c = document.createElement('canvas'); c.width = w; c.height = Math.round(im.height * w / im.width);
   c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); b.cover_url = c.toDataURL('image/jpeg', .8); put('books', b); } catch (e) {} }
-function epubShelf(){ const L = EPUB_IDS().map(id => [id, book(id), rstatOf(id)]).filter(x => x[1]).sort((a, b) => (b[2].at || 0) - (a[2].at || 0));
+function epubShelf(){ const L = EPUB_IDS().map(id => [id, book(id), rstatOf(id)]).filter(x => x[1] && (entry(ME.id, x[0]) || {}).status !== 'lido').sort((a, b) => (b[2].at || 0) - (a[2].at || 0));
   return L.length ? '<h2 class="h3" style="margin:0 0 10px">Continuar a ler</h2><div class="epstrip">' + L.map(([id, b, s]) => { const p = Math.round((s.pct || 0) * 100);
     return '<button data-act="readepub" data-id="' + esc(id) + '" aria-label="Continuar a ler ' + esc(b.title) + ', ' + p + '%">' + cover(b) + '<span class="rpb"><i style="width:' + p + '%"></i></span><small>' + p + '%</small></button>'; }).join('') + '</div>' : ''; }
 function readerPct(){ return RD ? (RD.frac > .985 ? 1 : RD.start || 0) : 0; }
-function readerClose(quiet){ if (!RD) return; readerTick(0); readerSave(); const id = RD.id, b = book(id), cur = entry(ME.id, id), pct = readerPct();
+let readerShut = 0; document.addEventListener('click', e => { if (Date.now() - readerShut < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
+function readerClose(quiet){ if (!RD) return; readerShut = Date.now(); readerTick(0); readerSave(); const id = RD.id, b = book(id), cur = entry(ME.id, id), pct = readerPct();
   try { RD.view.close(); } catch (e) {} RD = null; const el = $('#reader'); if (el) el.remove(); document.documentElement.classList.remove('reading');
   // as páginas lidas no leitor contam para a meta, a sequência e os clubes
   if (!quiet && b && b.pages && cur && cur.status === 'lendo') { const pg = Math.round(pct * b.pages); if (pg > (cur.progress || 0)) setProgress(id, pg); } if (!quiet) render(); }
