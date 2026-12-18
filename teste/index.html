@@ -1223,6 +1223,7 @@ function Supa(url, key){
       const code = q.get('code'); if (!code) return false;
       const {data, error} = await sb.auth.exchangeCodeForSession(code); if (error) throw error;
       await this.pull(data.user.id); this.readBirth(data.user); return true; },
+    async verifyPlus(product, token){ const {data, error} = await sb.functions.invoke('plus-verify', {body:{product, token}}); if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (e) {} throw new Error(m); } if (data && data.error) throw new Error(data.error); return data; },
     async startTrial(){ const {data, error} = await sb.rpc('start_plus_trial'); if (error) throw new Error(error.message); D.plus = (D.plus || []).filter(p => p.user_id !== ME.id).concat({user_id:ME.id, plan:'trial', until:data, trial_used:true}); saveDevice(); },
     async clubCreate(name, bookId){ const {data, error} = await sb.rpc('create_club', {p_name:name, p_book:bookId}); if (error) throw new Error(error.message); clubLocal(data); return data; },
     async clubJoin(code){ const {data, error} = await sb.rpc('join_club', {p_code:code}); if (error) throw new Error(error.message); clubLocal(data); try { await this.refreshClub(data.id); } catch (e) {} return data; },
@@ -2902,7 +2903,17 @@ async function plusTrial(){
   catch (e) { toast(/TRIAL_USED/.test(e.message) ? 'O teste grátis já foi usado nesta conta.' : 'Não foi possível ativar o teste: ' + e.message); }
 }
 // Pagamentos: ficam ligados quando a app estiver na Google Play (o Android chama window.__ldPlus depois da compra validada no servidor).
-function plusBuy(){ if (A && A.buyPlus) { A.buyPlus(plusPlan); return; } toast('As compras chegam com a versão da Google Play. Fique atento!'); }
+function plusBuy(){ if (A && A.buyPlus && backend.verifyPlus) { A.buyPlus(plusPlan, ME.id); return; } toast(A ? 'Atualize a app para poder assinar o Plus.' : 'As compras do Plus fazem-se na app Android, pela Google Play.'); }
+window.__ldBuyMsg = m => toast(m);
+// A app entrega o recibo da Google Play; o servidor (plus-verify) confirma-o com a Google e ativa o Plus.
+window.__ldPurchase = async json => {
+  const p = JSON.parse(json), r = ME && plusRow(ME.id);
+  if (!ME || !backend.verifyPlus) return;
+  if (!p.fresh && r && r.purchase_token === p.token && (r.plan === 'lifetime' || Date.parse(r.until) > NOW() + DAY)) return;
+  try { const row = await backend.verifyPlus(p.product, p.token); if (p.fresh || !isPlus(ME.id)) window.__ldPlus(row); else { D.plus = (D.plus || []).filter(x => x.user_id !== ME.id).concat(Object.assign({user_id:ME.id}, row)); saveDevice(); } }
+  catch (e) { if (p.fresh) toast('Não foi possível confirmar a compra: ' + e.message + ' Abra a app de novo daqui a pouco.'); }
+};
+setTimeout(() => { if (ME && A && A.restorePlus && backend.verifyPlus) A.restorePlus(); }, 5000);
 window.__ldPlus = row => { if (!ME || !row) return; D.plus = (D.plus || []).filter(p => p.user_id !== ME.id).concat(Object.assign({user_id:ME.id}, row)); saveDevice(); closeSheet(); render(); toast('Bem-vindo ao Leitura Diária Plus!'); };
 function plusCard(){ const on = isPlus(ME.id);
   if (on) return '';
