@@ -1511,7 +1511,7 @@ function readerLib(){ window.__rdSandbox = /AppleWebKit/.test(navigator.userAgen
   return window.__rdLoad = add('vendor/foliate.min.js').catch(() => add('https://leituradiaria.github.io/app/vendor/foliate.min.js'))
     .then(() => !!window.Foliate).catch(() => { window.__rdLoad = null; toast('Não foi possível carregar o leitor. Verifique a ligação à internet.'); return false; }); }
 const BOOK_EXT = /\.(epub|mobi|azw3?|fb2|fbz|cbz)$/i;
-async function epubImport(buf, name){ const ext = (String(name || '').match(BOOK_EXT) || ['.epub'])[0].toLowerCase();
+async function epubImport(buf, name, sample){ const ext = (String(name || '').match(BOOK_EXT) || ['.epub'])[0].toLowerCase();
   try { await epubOpen(buf); } catch (e) { if (e.message === 'DRM') { toast('Este livro está protegido pela loja onde o comprou (DRM) e não abre aqui.'); return; } }
   if (!await readerLib()) return;
   let bk; try { bk = await Foliate.makeBook(new File([buf], 'livro' + ext)); if (!bk.sections || !bk.sections.length) throw 0; } catch (e) { toast('Não foi possível abrir este ficheiro. A app abre EPUB, MOBI, AZW3, FB2 e CBZ sem proteção anticópia.'); return; }
@@ -1522,7 +1522,7 @@ async function epubImport(buf, name){ const ext = (String(name || '').match(BOOK
   let b = D.books.find(x => key(x.title, x.author) === key(title, author));
   if (!b) b = ensureBook({id:'imp:' + uuid(), title, author, year:null, pages, genres:[], description:'', cover_key:'', cover_url:'', isbn:'', source:'EPUB'}); await epubCover(bk, b);
   try { await epubPut(b.id, buf); localStorage.setItem('ld-epub-ext:' + b.id, ext); } catch (e) { toast('Não há espaço neste telemóvel para guardar o livro.'); return; }
-  const cur = entry(ME.id, b.id); if (!cur || cur.status === 'quero') setShelf(b.id, 'lendo');
+  const cur = entry(ME.id, b.id); if (!sample && (!cur || cur.status === 'quero')) setShelf(b.id, 'lendo');
   readerOpen(b.id); }
 let RD = null;
 const RTHEMES = [['claro', 'Papel', '#fbf8f1', '#1f2a26'], ['sepia', 'Sépia', '#f4e7cd', '#4a3a26'], ['verde', 'Verde', '#e2ecdc', '#22331f'], ['azul', 'Azul', '#e3eaf3', '#1d2a3a'], ['cinza', 'Cinza', '#3a3d40', '#e8e6e1'], ['escuro', 'Noite', '#17120e', '#e9e1d4'], ['preto', 'Preto', '#000000', '#bdb8ae']];
@@ -1900,7 +1900,7 @@ function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el =
 function warmVisible(){ const go = () => { const h = D.hot4 || {}; let h0 = {}; try { h0 = HOT0[apCC()] || {}; } catch (e) {} [].concat(h.hot || [], h0.hot || [], h.fresh || [], h0.fresh || [], (D.books || []).slice(0, 200)).forEach(b => { if (!b) return; const u = b.cover_url || CC[ccKey(b)]; if (u) warm(u); }); };
   if (window.requestIdleCallback) requestIdleCallback(go, {timeout:1500}); else setTimeout(go, 300); }
 let ccT = 0; function ccSave(){ clearTimeout(ccT); ccT = setTimeout(() => { try { const k = Object.keys(CC); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete CC[x]); localStorage.setItem(CC_KEY, JSON.stringify(CC)); } catch (e) {} }, 800); }
-function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (b.ncv !== 3 || Date.now() - (b.noCoverAt || 0) > 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); srvQ.push(b); clearTimeout(srvT); srvT = setTimeout(srvFlush, 250); }
+function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit && !BLOCKED_CV.test(hit)) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (b.ncv !== 3 || Date.now() - (b.noCoverAt || 0) > 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); srvQ.push(b); clearTimeout(srvT); srvT = setTimeout(srvFlush, 250); }
 /* Servidor de capas (função "capas" no Supabase): procura em 7 fontes ao mesmo tempo e guarda o resultado para todos.
    A app pede-lhe as capas em lotes; o que o servidor não encontrar, a app ainda tenta sozinha. */
 const CAPAS_FN = 'https://cyoykjtcjsokubqpqyow.supabase.co/functions/v1/capas'; const srvQ = []; let srvT = 0, srvRun = 0;
@@ -1946,7 +1946,7 @@ function coverFound(b, url){ b.cover_url = url; b.autoCover = true; b.cv = 2; b.
 function srvFlush(){ if (!srvQ.length) return; if (srvRun >= 2) { srvT = setTimeout(srvFlush, 400); return; }
   const batch = srvQ.splice(0, 40); srvRun++; if (srvQ.length) srvT = setTimeout(srvFlush, 100);
   withTimeout(fetch(CAPAS_FN, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({books:batch.map(b => ({k:ccKey(b), t:b.title, a:b.author, isbn:b.isbn || ''}))})}).then(r => r.ok ? r.json() : Promise.reject(r.status)), 30000)
-    .then(j => { const c = (j && j.covers) || {}; batch.forEach(b => { const u = c[ccKey(b)]; if (u) { coverWait.delete(b.id); coverFound(b, u); } else coverQ.push(b); }); },
+    .then(j => { const c = (j && j.covers) || {}; batch.forEach(b => { const u = c[ccKey(b)]; if (u && !BLOCKED_CV.test(u)) { coverWait.delete(b.id); coverFound(b, u); } else coverQ.push(b); }); },
       () => { batch.forEach(b => coverQ.push(b)); })
     .finally(() => { srvRun--; pumpCovers(); }); }
 function pumpCovers(){ while (coverRun < 4 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
@@ -1980,7 +1980,8 @@ async function findCover(b){
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); });
 }
 const coverOk = new Set();
-function cover(b, style){ if (b.autoCover && !b.cv) { b.cover_url = ''; b.autoCover = false; b.noCover = false; } if (!b.cover_url) needCover(b); const src = b.cover_url;
+const BLOCKED_CV = /\/\/img\.bertrand\.pt\//;
+function cover(b, style){ if (BLOCKED_CV.test(b.cover_url || '')) { b.cover_url = ''; b.autoCover = false; } if (b.autoCover && !b.cv) { b.cover_url = ''; b.autoCover = false; b.noCover = false; } if (!b.cover_url) needCover(b); const src = b.cover_url;
   return '<div class="cover" data-cb="' + esc(b.id) + '" style="' + (style || '') + '">' + (isAdult(b) ? '<span class="b18" aria-label="Para maiores de 18">18+</span>' : '') + (src ? gen(b) + '<img alt="" width="220" height="330" decoding="async" referrerpolicy="no-referrer"' + (coverOk.has(src) ? ' class="ok"' : '') + ' src="' + esc(src) + '" data-b="' + esc(b.id) + '">' : gen(b)) + '</div>'; }
 document.addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.b) return; const b = book(i.dataset.b) || remote[i.dataset.b]; if (!b) return;
   const n = +(i.dataset.retry || 0); if (n < 3 && /mzstatic|openlibrary/.test(i.src)) { i.dataset.retry = n + 1; const u = i.src; setTimeout(() => { i.src = u + (u.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 700 * (n + 1) + Math.random() * 600); return; } // servidor ocupado: tenta outra vez
@@ -3387,7 +3388,7 @@ document.addEventListener('click', async e => {
     case 'idsave': if (idq) idSave(); break;
     case 'readepub': closeSheet(); readerOpen(id); break;
     case 'libsearch': ui.libOpen = !(ui.libOpen || ui.lib); if (!ui.libOpen) ui.lib = ''; render(); if (ui.libOpen) { const i = $('#libq'); if (i) i.focus(); } break;
-    case 'epubdemo': toast('A abrir o livro…'); fetch('livro-exemplo.epub').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(buf => epubImport(buf, 'exemplo.epub')).catch(() => toast('Não foi possível abrir o livro de exemplo.')); break;
+    case 'epubdemo': toast('A abrir o livro…'); fetch('livro-exemplo.epub').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(buf => epubImport(buf, 'exemplo.epub', true)).catch(() => toast('Não foi possível abrir o livro de exemplo.')); break;
     case 'rclose': readerClose(); break;
     case 'rtoc': readerToc(); break;
     case 'raa': readerAa(); break;
