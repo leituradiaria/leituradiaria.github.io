@@ -286,6 +286,7 @@ nav.tabs a[aria-current=page]{color:var(--ink);background:var(--surface-2)}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,104%);width:min(760px,100%);max-height:92dvh;overflow-y:auto;background:var(--bg);border-radius:24px 24px 0 0;z-index:41;transition:transform .28s cubic-bezier(.2,.7,.2,1);padding:10px 20px calc(28px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 .sheet.on{transform:translate(-50%,0)}
+.sheet:not(.on){visibility:hidden;transition:transform .28s cubic-bezier(.2,.7,.2,1),visibility 0s .28s}
 .sheet{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .epstrip .epi{position:relative;flex:none}
 .epstrip.anim .epi{animation:epin .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}
@@ -2282,7 +2283,8 @@ function openSheet(html){ const s = $('#sheet'), was = s.classList.contains('on'
   const h = s.querySelector('h2'); s.setAttribute('aria-label', h ? h.textContent : 'Detalhes'); $('#app').inert = true; $('#tabs').inert = true; document.body.style.overflow = 'hidden';
   if (was) s.scrollTop = st; else { s.scrollTop = 0; s.querySelector('.x').focus({preventScroll:true}); } }
 function closeSheet(){ ui.backSet = false; const s = $('#sheet'); const was = s.classList.contains('on'); s.classList.remove('on'); $('#scrim').classList.remove('on'); openBookId = openPersonId = null; $('#app').inert = false; $('#tabs').inert = false; document.body.style.overflow = ''; setTimeout(applyFresh, 120);
-  if (was && sheetReturn) { let el = sheetReturn; if (!document.contains(el) && el.dataset && el.dataset.id) el = document.querySelector('[data-act="' + el.dataset.act + '"][data-id="' + CSS.escape(el.dataset.id) + '"]'); if (el && document.contains(el)) el.focus({preventScroll:true}); } sheetReturn = null; }
+  if (was && sheetReturn && kbNav) { let el = sheetReturn; if (!document.contains(el) && el.dataset && el.dataset.id) el = document.querySelector('[data-act="' + el.dataset.act + '"][data-id="' + CSS.escape(el.dataset.id) + '"]'); if (el && document.contains(el)) el.focus({preventScroll:true}); } sheetReturn = null; }
+let kbNav = false; addEventListener('keydown', e => { if (e.key === 'Tab') kbNav = true; }, true); addEventListener('pointerdown', () => { kbNav = false; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) { e.preventDefault(); closeSheet(); } });
 const sheetOpen = () => $('#sheet').classList.contains('on');
 const pagesTried = new Set();
