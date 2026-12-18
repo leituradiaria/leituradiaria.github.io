@@ -1895,12 +1895,12 @@ function loadSharedCovers(){ const last = +localStorage.getItem('ld-covers-at') 
   coverSb.from('covers').select('k,url').order('at', {ascending:false}).limit(10000).then(({data}) => { if (!data) return; data.forEach(r => { if (!CC[r.k]) CC[r.k] = r.url; }); ccSave(); localStorage.setItem('ld-covers-at', String(Date.now())); fillCovers(); warmVisible(); }, () => {}); }
 function shareCover(b, url){} // as capas partilhadas só são gravadas pelo servidor (função capas), para ninguém poder trocar capas dos outros
 // Pré-carrega as imagens: quando a capa aparece no ecrã, já está no cache do telemóvel.
-const warmed = new Set(); function warm(u){ if (!u || BLOCKED_CV.test(u) || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
+const warmed = new Set(); function warm(u){ if (!u || blockedCv(u) || warmed.has(u) || warmed.size > 600) return; warmed.add(u); const i = new Image(); i.decoding = 'async'; i.referrerPolicy = 'no-referrer'; i.onload = () => { if (i.naturalWidth > 2) coverOk.add(u); }; i.src = u; }
 function fillCovers(){ document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.querySelector('img')) return; const b = book(el.dataset.cb) || remote[el.dataset.cb]; if (b && !b.cover_url && CC[ccKey(b)]) el.outerHTML = cover(b, el.getAttribute('style')); }); }
 function warmVisible(){ const go = () => { const h = D.hot4 || {}; let h0 = {}; try { h0 = HOT0[apCC()] || {}; } catch (e) {} [].concat(h.hot || [], h0.hot || [], h.fresh || [], h0.fresh || [], (D.books || []).slice(0, 200)).forEach(b => { if (!b) return; const u = b.cover_url || CC[ccKey(b)]; if (u) warm(u); }); };
   if (window.requestIdleCallback) requestIdleCallback(go, {timeout:1500}); else setTimeout(go, 300); }
 let ccT = 0; function ccSave(){ clearTimeout(ccT); ccT = setTimeout(() => { try { const k = Object.keys(CC); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete CC[x]); localStorage.setItem(CC_KEY, JSON.stringify(CC)); } catch (e) {} }, 800); }
-function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit && !BLOCKED_CV.test(hit)) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (b.ncv !== 3 || Date.now() - (b.noCoverAt || 0) > 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); srvQ.push(b); clearTimeout(srvT); srvT = setTimeout(srvFlush, 250); }
+function needCover(b){ if (b && !b.cover_url && b.title) { const hit = CC[ccKey(b)]; if (hit && !blockedCv(hit)) { b.cover_url = hit; b.autoCover = true; b.cv = 2; warm(hit); return; } } if (b && b.noCover && (b.ncv !== 3 || Date.now() - (b.noCoverAt || 0) > 864e5)) { b.noCover = false; } if (!b || b.cover_url || b.noCover || coverWait.has(b.id)) return; coverWait.add(b.id); srvQ.push(b); clearTimeout(srvT); srvT = setTimeout(srvFlush, 250); }
 /* Servidor de capas (função "capas" no Supabase): procura em 7 fontes ao mesmo tempo e guarda o resultado para todos.
    A app pede-lhe as capas em lotes; o que o servidor não encontrar, a app ainda tenta sozinha. */
 const CAPAS_FN = 'https://cyoykjtcjsokubqpqyow.supabase.co/functions/v1/capas'; const srvQ = []; let srvT = 0, srvRun = 0;
@@ -1941,12 +1941,12 @@ function fxRun(keep){ if (keep) return; fxLib().then(ok => { if (!ok) return; re
     if (cv.length) gsap.from(cv, {opacity:0, y:26, scale:.94, rotate:-1.5, duration:.6, stagger:.05, ease:'back.out(1.4)', clearProps:'opacity,transform'});
   });
   setTimeout(() => ScrollTrigger.refresh(), 600); }); }); }
-function coverFound(b, url){ if (BLOCKED_CV.test(url)) return; b.cover_url = url; b.autoCover = true; b.cv = 2; b.noCover = false; CC[ccKey(b)] = url; ccSave(); warm(url); if (book(b.id)) saveDevice();
+function coverFound(b, url){ if (blockedCv(url)) return; b.cover_url = url; b.autoCover = true; b.cv = 2; b.noCover = false; CC[ccKey(b)] = url; ccSave(); warm(url); if (book(b.id)) saveDevice();
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); }); }
 function srvFlush(){ if (!srvQ.length) return; if (srvRun >= 2) { srvT = setTimeout(srvFlush, 400); return; }
   const batch = srvQ.splice(0, 40); srvRun++; if (srvQ.length) srvT = setTimeout(srvFlush, 100);
   withTimeout(fetch(CAPAS_FN, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({books:batch.map(b => ({k:ccKey(b), t:b.title, a:b.author, isbn:b.isbn || ''}))})}).then(r => r.ok ? r.json() : Promise.reject(r.status)), 30000)
-    .then(j => { const c = (j && j.covers) || {}; batch.forEach(b => { const u = c[ccKey(b)]; if (u && !BLOCKED_CV.test(u)) { coverWait.delete(b.id); coverFound(b, u); } else coverQ.push(b); }); },
+    .then(j => { const c = (j && j.covers) || {}; batch.forEach(b => { const u = c[ccKey(b)]; if (u && !blockedCv(u)) { coverWait.delete(b.id); coverFound(b, u); } else coverQ.push(b); }); },
       () => { batch.forEach(b => coverQ.push(b)); })
     .finally(() => { srvRun--; pumpCovers(); }); }
 function pumpCovers(){ while (coverRun < 4 && coverQ.length) { const b = coverQ.shift(); coverRun++; findCover(b).finally(() => { coverRun--; pumpCovers(); }); } }
@@ -1980,8 +1980,9 @@ async function findCover(b){
   document.querySelectorAll('.cover[data-cb]').forEach(el => { if (el.dataset.cb === b.id) el.outerHTML = cover(b, el.getAttribute('style')); });
 }
 const coverOk = new Set();
-const BLOCKED_CV = /\/\/img\.bertrand\.pt\//;
-function cover(b, style){ if (BLOCKED_CV.test(b.cover_url || '')) { b.cover_url = ''; b.autoCover = false; } if (b.autoCover && !b.cv) { b.cover_url = ''; b.autoCover = false; b.noCover = false; } if (!b.cover_url) needCover(b); const src = b.cover_url;
+// a Bertrand bloqueia as imagens fora do site dela (Cross-Origin-Resource-Policy)
+function blockedCv(u){ return /\/\/img\.bertrand\.pt\//.test(u || ''); }
+function cover(b, style){ if (blockedCv(b.cover_url)) { b.cover_url = ''; b.autoCover = false; } if (b.autoCover && !b.cv) { b.cover_url = ''; b.autoCover = false; b.noCover = false; } if (!b.cover_url) needCover(b); const src = b.cover_url;
   return '<div class="cover" data-cb="' + esc(b.id) + '" style="' + (style || '') + '">' + (isAdult(b) ? '<span class="b18" aria-label="Para maiores de 18">18+</span>' : '') + (src ? gen(b) + '<img alt="" width="220" height="330" decoding="async" referrerpolicy="no-referrer"' + (coverOk.has(src) ? ' class="ok"' : '') + ' src="' + esc(src) + '" data-b="' + esc(b.id) + '">' : gen(b)) + '</div>'; }
 document.addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.b) return; const b = book(i.dataset.b) || remote[i.dataset.b]; if (!b) return;
   const n = +(i.dataset.retry || 0); if (n < 3 && /mzstatic|openlibrary/.test(i.src)) { i.dataset.retry = n + 1; const u = i.src; setTimeout(() => { i.src = u + (u.includes('?') ? '&' : '?') + 'r=' + (n + 1); }, 700 * (n + 1) + Math.random() * 600); return; } // servidor ocupado: tenta outra vez
