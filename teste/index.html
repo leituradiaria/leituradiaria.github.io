@@ -287,7 +287,14 @@ nav.tabs a[aria-current=page]{color:var(--ink);background:var(--surface-2)}
 .sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,104%);width:min(760px,100%);max-height:92dvh;overflow-y:auto;background:var(--bg);border-radius:24px 24px 0 0;z-index:41;transition:transform .28s cubic-bezier(.2,.7,.2,1);padding:10px 20px calc(28px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 .sheet.on{transform:translate(-50%,0)}
 .sheet{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.epstrip .epi{position:relative;flex:none}.epstrip button.epm{position:absolute;right:-8px;bottom:-10px;width:44px;height:36px;min-height:36px;color:var(--dim);display:grid;place-items:center;padding:0;border:0;background:none}.epstrip button.epm svg{width:20px;height:20px}
+.epstrip .epi{position:relative;flex:none}
+.epstrip.anim .epi{animation:epin .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}
+.epstrip.anim .rpb i{transform-origin:left;animation:epbar .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms + .25s)}
+@keyframes epin{from{opacity:0;transform:translateX(24px) rotate(2deg)}to{opacity:1;transform:none}}
+@keyframes epbar{from{transform:scaleX(0)}to{transform:none}}
+.epstrip .epi .cover{transition:transform .18s ease,box-shadow .18s ease}
+.epstrip .epi button:active .cover{transform:scale(.95) translateY(2px)}
+@media (prefers-reduced-motion:reduce){.epstrip .epi,.epstrip .rpb i,.epstrip .cover{animation:none!important;transition:none!important}}.epstrip button.epm{position:absolute;right:-8px;bottom:-10px;width:44px;height:36px;min-height:36px;color:var(--dim);display:grid;place-items:center;padding:0;border:0;background:none}.epstrip button.epm svg{width:20px;height:20px}
 .grab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:2px auto 12px}
 .sheet h2{padding-right:40px}
 .x{position:absolute;right:12px;top:10px;z-index:3;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--dim)}
@@ -1621,15 +1628,18 @@ function readerStats(){ if (!RD) return; readerTick(0); const b = book(RD.id), s
 async function epubCover(bk, b){ if (!b || b.cover_url || !bk || !bk.getCover) return; try { const bl = await bk.getCover(); if (!bl) return;
   const im = await createImageBitmap(bl), w = Math.min(240, im.width), c = document.createElement('canvas'); c.width = w; c.height = Math.round(im.height * w / im.width);
   c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); b.cover_url = c.toDataURL('image/jpeg', .8); put('books', b); } catch (e) {} }
-function epubShelf(){ const L = EPUB_IDS().map(id => [id, book(id), rstatOf(id)]).filter(x => x[1] && (entry(ME.id, x[0]) || {}).status !== 'lido' && (x[2].pct || 0) < .99).sort((a, b) => (b[2].at || 0) - (a[2].at || 0));
-  return L.length ? '<h2 class="h3" style="margin:0 0 10px">Continuar a ler</h2><div class="epstrip">' + L.map(([id, b, s]) => { const p = Math.round((s.pct || 0) * 100);
-    return '<span class="epi"><button data-act="readepub" data-id="' + esc(id) + '" aria-label="Continuar a ler ' + esc(b.title) + ', ' + p + '%">' + cover(b) + '<span class="rpb"><i style="width:' + p + '%"></i></span><small>' + p + '%</small></button><button class="epm" data-act="epubmenu" data-id="' + esc(id) + '" aria-label="Opções de ' + esc(b.title) + '">' + ic('more') + '</button></span>'; }).join('') + '</div>' : ''; }
+// anima só quando a fila aparece (ao entrar no ecrã), não a cada toque
+let stripAt = 0;
+function epubShelf(){ if (!document.querySelector('.epstrip')) stripAt = Date.now(); const anim = Date.now() - stripAt < 900; const L = EPUB_IDS().map(id => [id, book(id), rstatOf(id)]).filter(x => x[1] && (entry(ME.id, x[0]) || {}).status !== 'lido' && (x[2].pct || 0) < .99).sort((a, b) => (b[2].at || 0) - (a[2].at || 0));
+  return L.length ? '<h2 class="h3" style="margin:0 0 10px">Continuar a ler</h2><div class="epstrip' + (anim ? ' anim' : '') + '">' + L.map(([id, b, s]) => { const p = Math.round((s.pct || 0) * 100);
+    return '<span class="epi" style="--i:' + L.findIndex(x => x[0] === id) + '"><button data-act="readepub" data-id="' + esc(id) + '" aria-label="Continuar a ler ' + esc(b.title) + ', ' + p + '%">' + cover(b) + '<span class="rpb"><i style="width:' + p + '%"></i></span><small>' + p + '%</small></button><button class="epm" data-act="epubmenu" data-id="' + esc(id) + '" aria-label="Opções de ' + esc(b.title) + '">' + ic('more') + '</button></span>'; }).join('') + '</div>' : ''; }
 function readerPct(){ return RD ? (RD.frac > .985 ? 1 : RD.start || 0) : 0; }
 let readerShut = 0; document.addEventListener('click', e => { if (Date.now() - readerShut < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 function readerClose(quiet){ if (!RD) return; readerShut = Date.now(); readerTick(0); readerSave(); const id = RD.id, b = book(id), cur = entry(ME.id, id), pct = readerPct();
   try { RD.view.close(); } catch (e) {} RD = null; const el = $('#reader'); if (el) el.remove(); document.documentElement.classList.remove('reading');
   // as páginas lidas no leitor contam para a meta, a sequência e os clubes
-  if (!quiet && b && b.pages && cur && cur.status === 'lendo') { const pg = Math.round(pct * b.pages); if (pg > (cur.progress || 0)) setProgress(id, pg); } if (!quiet) render(); }
+  if (!quiet && b && b.pages && cur && cur.status === 'lendo') { const pg = Math.round(pct * b.pages); if (pg > (cur.progress || 0)) setProgress(id, pg); } if (!quiet) render();
+  if (!quiet && b && pct >= .99) toast(cur && cur.status === 'lendo' && b.pages ? 'Acabou «' + b.title + '». Parabéns! Está agora nos Lidos.' : 'Acabou «' + b.title + '». Parabéns!'); }
 function epubSelfTest(){ const s = epubSafe('<html xmlns="http://www.w3.org/1999/xhtml"><head><scr\u0069pt>x()<\/script></head><body onload="x()"><p class="a">Olá <b onclick="x()">mundo</b><a href="javascript:x()">ligação</a></p><iframe src="https://x"></iframe><img src="y.png" onerror="x()"/></body></html>', 'application/xhtml+xml');
   console.assert(!/script|onload|onclick|onerror|javascript|iframe/i.test(s) && /class="a"/.test(s) && /src="y.png"/.test(s) && /mundo/.test(s), 'epubSafe: ' + s); return s; }
 function importSheet(){
