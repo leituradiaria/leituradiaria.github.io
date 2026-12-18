@@ -627,8 +627,10 @@ button.idc[aria-pressed="false"]{color:var(--dim);background:var(--surface);bord
 .plusb{background:none;color:var(--accent);box-shadow:inset 0 0 0 1.5px rgba(var(--grgb,232,180,92),.7)}
 :root[data-look="3d"] .bd:not(.off) .medal,:root[data-look="3d"][data-tint] .bd:not(.off) .medal{background:rgba(var(--grgb,232,180,92),.1);color:var(--accent);box-shadow:inset 0 0 0 1.5px rgba(var(--grgb,232,180,92),.65);outline:1px dashed rgba(var(--grgb,232,180,92),.45);outline-offset:3px}
 .hbadge{background:none!important;color:var(--accent)!important;box-shadow:inset 0 0 0 1.5px rgba(var(--grgb,232,180,92),.7)!important}
-.fcard p{-webkit-line-clamp:3}
-.fcta{display:inline-flex;align-items:center;gap:2px;margin-top:8px;font-size:13px;font-weight:700;color:var(--accent)}
+.fcard p{-webkit-line-clamp:2;margin-top:4px;line-height:1.35}
+.fcard b{-webkit-line-clamp:2}
+.shelfrow.feat{align-items:flex-start}
+.fcta{display:inline-flex;align-items:center;gap:2px;margin-top:4px;font-size:13px;font-weight:700;color:var(--accent)}
 .pencil{margin-top:6px;font:400 17px/1.15 cursive;color:var(--accent);transform:rotate(-1.5deg);transform-origin:left}
 </style>
 </head>
@@ -1860,7 +1862,7 @@ function viewExplorar(){
     // Destaques: escolha aleatória a cada abertura da app, sem repetir os Recomendados nem livros da estante.
     const taken = new Set(recs.map(x => x.b.id).concat(shelfOf(ME.id).map(s => s.book_id)));
     const T = trending(), hot = ((T || {}).hot || []).filter(listOk).slice(0, 20), hotIds = new Set(hot.map(b => b.id));
-    const pool = ((T || {}).fresh || []).filter(b => listOk(b) && !hotIds.has(b.id) && !taken.has(b.id)), feat = ptFirst(shuffled(pool.filter(b => b.year === YEAR), SEED).concat(shuffled(pool.filter(b => b.year !== YEAR), SEED + 1))).slice(0, 10);
+    const pool = ((T || {}).fresh || []).filter(b => listOk(b) && b.cover_url && !hotIds.has(b.id) && !taken.has(b.id)), feat = ptFirst(shuffled(pool.filter(b => b.year === YEAR), SEED).concat(shuffled(pool.filter(b => b.year !== YEAR), SEED + 1))).slice(0, 10);
     hot.concat(feat).forEach(b => { remote[b.id] = remote[b.id] || b; });
     const recent = D.books.filter(b => visible(b) && b.year && b.year >= 2000).sort((a, b) => b.year - a.year).slice(0, 14);
     const byGroup = GROUPS.map(([g]) => [g, D.books.filter(b => inGroup(b, g) && visible(b)).sort((a, b) => (avg(b.id).n - avg(a.id).n) || (avg(b.id).v - avg(a.id).v))]).filter(x => x[1].length >= 3);
