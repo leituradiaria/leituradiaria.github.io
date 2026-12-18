@@ -119,7 +119,7 @@ button.pluscard{display:block;width:100%;text-align:left;color:inherit;font:inhe
 
 
 /* Listas de capas */
-.shelfrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 18px 10px;margin:0 -18px;scrollbar-width:none}
+.shelfrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:18px;padding:4px 18px 10px;margin:0 -18px;scrollbar-width:none}
 .shelfrow::-webkit-scrollbar{display:none}
 .bk{align-self:flex-start;flex:0 0 112px;scroll-snap-align:start;text-align:left}
 .bk .t{font-weight:600;font-size:14px;line-height:1.25;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -627,6 +627,8 @@ button.idc[aria-pressed="false"]{color:var(--dim);background:var(--surface);bord
 .plusb{background:none;color:var(--accent);box-shadow:inset 0 0 0 1.5px rgba(var(--grgb,232,180,92),.7)}
 :root[data-look="3d"] .bd:not(.off) .medal,:root[data-look="3d"][data-tint] .bd:not(.off) .medal{background:rgba(var(--grgb,232,180,92),.1);color:var(--accent);box-shadow:inset 0 0 0 1.5px rgba(var(--grgb,232,180,92),.65);outline:1px dashed rgba(var(--grgb,232,180,92),.45);outline-offset:3px}
 .hbadge{background:none!important;color:var(--accent)!important;box-shadow:inset 0 0 0 1.5px rgba(var(--grgb,232,180,92),.7)!important}
+.fcard p{-webkit-line-clamp:3}
+.fcta{display:inline-flex;align-items:center;gap:2px;margin-top:8px;font-size:13px;font-weight:700;color:var(--accent)}
 .pencil{margin-top:6px;font:400 17px/1.15 cursive;color:var(--accent);transform:rotate(-1.5deg);transform-origin:left}
 </style>
 </head>
@@ -920,8 +922,8 @@ const DEMO = {id:'u-demo',name:'Sofia Marques',handle:'sofiamarques',bio:'Leio u
     ['casmurro','lendo',0,20,null,86],['duna','lendo',0,9,null,214],['grandesertao','quero',0,40],['desassossego','quero',0,70]].concat(DEMO2, DEMO3)};
 
 /* ---------- Cache (mesma forma das tabelas Supabase) ---------- */
-const TABLES = ['profiles','books','shelves','reviews','reading_logs','activities','follows','activity_likes','user_badges','activity_comments','plus','clubs','club_members','club_posts','quotes','club_votes'];
-const KEYS = {profiles:['id'],books:['id'],shelves:['user_id','book_id'],reviews:['user_id','book_id'],reading_logs:['id'],activities:['id'],follows:['follower_id','followee_id'],activity_likes:['activity_id','user_id'],activity_comments:['id'],user_badges:['user_id','badge_id'],plus:['user_id'],clubs:['id'],club_members:['club_id','user_id'],club_posts:['id'],quotes:['id'],club_votes:['club_id','user_id','book_id']};
+const TABLES = ['profiles','books','shelves','reviews','reading_logs','activities','follows','activity_likes','user_badges','activity_comments','plus','clubs','club_members','club_posts','quotes','club_votes','book_sends'];
+const KEYS = {profiles:['id'],books:['id'],shelves:['user_id','book_id'],reviews:['user_id','book_id'],reading_logs:['id'],activities:['id'],follows:['follower_id','followee_id'],activity_likes:['activity_id','user_id'],activity_comments:['id'],user_badges:['user_id','badge_id'],plus:['user_id'],clubs:['id'],club_members:['club_id','user_id'],club_posts:['id'],quotes:['id'],club_votes:['club_id','user_id','book_id'],book_sends:['id']};
 const blank = () => { const d = {v:4,accounts:[],session:null,seeded:false,legacy:null,legacyDone:false,config:{url:'',key:''}}; TABLES.forEach(t => d[t] = []); return d; };
 let D = blank(), ME = null, backend = null, route = 'inicio', ui = {shelf:'todos', lib:'', sort:'recentes', feed:'todos', q:'', genre:'', results:null, busy:false, netNote:'', year:YEAR, authTab:'entrar', authErr:''};
 const same = (t, a, b) => KEYS[t].every(k => a[k] === b[k]);
@@ -1047,7 +1049,7 @@ const COLS = {profiles:['id','name','handle','bio','color','annual_goal','avatar
   reviews:['user_id','book_id','rating','body','created_at','updated_at'], reading_logs:['id','user_id','book_id','day','pages'],
   activities:['id','user_id','type','book_id','rating','body','badge_id','created_at'], follows:['follower_id','followee_id','created_at'],
   activity_likes:['activity_id','user_id','created_at'], activity_comments:['id','activity_id','user_id','body','created_at'], user_badges:['user_id','badge_id','earned_at'],
-  plus:['user_id','plan','until','trial_used'], clubs:['id','name','book_id','owner_id','code','created_at','goal_page','goal_date'], club_members:['club_id','user_id','joined_at'], club_posts:['id','club_id','user_id','body','created_at','page'], club_votes:['club_id','user_id','book_id','created_at'], quotes:['id','user_id','book_id','body','page','created_at']};
+  plus:['user_id','plan','until','trial_used'], clubs:['id','name','book_id','owner_id','code','created_at','goal_page','goal_date'], club_members:['club_id','user_id','joined_at'], club_posts:['id','club_id','user_id','body','created_at','page'], club_votes:['club_id','user_id','book_id','created_at'], quotes:['id','user_id','book_id','body','page','created_at'], book_sends:['id','from_id','to_id','book_id','created_at']};
 function sbRow(t, row){ const o = {}; (COLS[t] || Object.keys(row)).forEach(k => { if (row[k] !== undefined) o[k] = row[k]; });
   if (t === 'books') { o.genres = Array.isArray(o.genres) ? o.genres.map(String) : []; o.year = parseInt(o.year) || null; o.pages = parseInt(row.origPages != null ? row.origPages : o.pages) || 0; if (o.series_n != null) o.series_n = String(o.series_n); o.title = String(o.title || ''); o.author = String(o.author || ''); o.description = String(o.description || ''); }
   if (t === 'profiles' && o.annual_goal != null) o.annual_goal = parseInt(o.annual_goal) || 12;
@@ -1093,7 +1095,8 @@ function Supa(url, key){
         club_members: sb.from('club_members').select('*').limit(5000)  .then(r => r.error ? {data:[], error:null} : r),
         club_posts: sb.from('club_posts').select('*').order('created_at',{ascending:false}).limit(1500)  .then(r => r.error ? {data:[], error:null} : r),
         quotes: sb.from('quotes').select('*').eq('user_id', uid).limit(3000)  .then(r => r.error ? {data:[], error:null} : r),
-        club_votes: sb.from('club_votes').select('*').limit(3000)  .then(r => r.error ? {data:[], error:null} : r)
+        club_votes: sb.from('club_votes').select('*').limit(3000)  .then(r => r.error ? {data:[], error:null} : r),
+        book_sends: sb.from('book_sends').select('*').order('created_at',{ascending:false}).limit(300).then(r => r.error ? {data:[], error:null} : r)
       };
       const keys = Object.keys(q), res = await Promise.all(keys.map(k => q[k]));
       res.forEach((r, i) => { if (r.error) throw r.error; D[keys[i]] = r.data || []; });
@@ -1333,6 +1336,7 @@ function notifs(){ if (!ME) return []; const me = ME.id, out = [], lim = NOW() -
   (D.follows || []).forEach(f => { if (f.followee_id === me) add(f.created_at, f.follower_id, 'começou a segui-lo', 'person', f.follower_id); });
   const myClubs = new Set((D.club_members || []).filter(m => m.user_id === me).map(m => m.club_id));
   (D.club_posts || []).forEach(p => { if (myClubs.has(p.club_id)) { const c = (D.clubs || []).find(x => x.id === p.club_id); add(p.created_at, p.user_id, 'escreveu no clube ' + (c ? '«' + c.name + '»' : ''), 'club', p.club_id); } });
+  (D.book_sends || []).forEach(s => { if (s.to_id === me) add(s.created_at, s.from_id, 'enviou-lhe ' + bt(s.book_id), 'book', s.book_id); });
   const fl = new Set(following(me));
   (D.activities || []).forEach(a => { if (fl.has(a.user_id) && (a.type === 'lido' || a.type === 'review')) add(a.created_at, a.user_id, (a.type === 'lido' ? 'terminou ' : 'escreveu sobre ') + bt(a.book_id), 'book', a.book_id); });
   return out.sort((x, y) => y.t - x.t).slice(0, 50); }
@@ -1825,7 +1829,7 @@ function viewInicio(){
     (backend.name === 'local' ? '<p class="note">Os leitores Ana, Rui, Marta, Tiago, Inês e Lucas são perfis de exemplo, para ver a app com vida. Com o Supabase ligado aparecem os leitores reais.</p>' : '') + '</section></div>';
 }
 function feedItems(){ const scope = ui.feed === 'seguir' ? new Set(following(ME.id).concat(ME.id)) : null;
-  return D.activities.filter(a => a.type !== 'badge' && (a.user_id === ME.id || (a.type !== 'quero' && !((a.type === 'lendo' || a.type === 'progresso') && hideReading(a.user_id)))) && (!scope || scope.has(a.user_id)) && (!a.book_id || a.user_id === ME.id || visible(book(a.book_id) || {}))).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); }
+  return D.activities.filter(a => a.type !== 'badge' && a.type !== 'quero' && (a.user_id === ME.id || (!((a.type === 'lendo' || a.type === 'progresso') && hideReading(a.user_id)))) && (!scope || scope.has(a.user_id)) && (!a.book_id || a.user_id === ME.id || visible(book(a.book_id) || {}))).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); }
 const VERB = {lendo:'começou a ler',lido:'terminou',quero:'quer ler',review:'escreveu sobre',badge:'ganhou uma conquista',progresso:'avançou em'};
 function post(a){
   const p = profile(a.user_id); if (!p) return ''; const b = a.book_id && book(a.book_id); if (a.book_id && !b) return '';
@@ -1863,7 +1867,7 @@ function viewExplorar(){
     const row = (t, s, list, more) => list.length ? '<section class="sec"><header><h2>' + t + '</h2>' + (more ? '<button class="more" data-act="genre" data-v="' + esc(more) + '">Ver todos</button>' : '<span class="dim sm">' + s + '</span>') + '</header><div class="shelfrow">' + list.join('') + '</div></section>' : '';
     const heroCard = (b, i) => '<button class="hcard" data-act="book" data-id="' + esc(b.id) + '" aria-label="Número ' + (i + 1) + ' em alta: ' + esc(b.title) + ', de ' + esc(b.author) + '"><span class="hbg" style="background-image:url(&quot;' + esc(b.cover_url) + '&quot;)"></span><span class="hin">' + cover(b, 'width:116px;flex:none') +
       '<span class="htx"><span class="hbadge">' + topBadge(i + 1) + '</span><b>' + esc(b.title) + '</b><span class="hau">' + esc(b.author) + (b.year ? ' · ' + b.year : '') + '</span><span class="hcta">Ver livro ' + ic('chev', 2) + '</span></span></span></button>';
-    const featCard = b => '<button class="fcard" data-act="book" data-id="' + esc(b.id) + '">' + cover(b) + '<div><div class="gn">' + esc([genreOf(b) || 'Novidade', lgTag(b)].filter(Boolean).join(' · ')) + '</div><b>' + esc(b.title) + '</b><div class="sm dim">' + esc(b.author) + '</div></div></button>';
+    const featCard = b => '<button class="fcard" data-act="book" data-id="' + esc(b.id) + '">' + cover(b) + '<div><div class="gn">' + esc([genreOf(b) || 'Novidade', lgTag(b)].filter(Boolean).join(' · ')) + '</div><b>' + esc(b.title) + '</b><div class="sm dim">' + esc(b.author) + '</div>' + (b.description ? '<p>' + esc(b.description.replace(/[*_#]+/g, '')) + '</p>' : '') + '<span class="fcta">Ver livro ' + ic('chev', 2) + '</span></div></button>';
     body = (hot.length ? '<section class="sec"><header><h2>' + (isEN() ? 'Top 20 in the US' : 'Top 20 ' + ccName()) + '</h2><span class="dim sm">hoje</span></header><div class="hero">' + hot.map(heroCard).join('') + '</div></section>'
         : T === null ? '<section class="sec"><header><h2>' + (isEN() ? 'Trending now' : 'Em alta em Portugal') + '</h2><span class="dim sm">a carregar…</span></header><div class="hero"><div class="hcard sk"></div><div class="hcard sk"></div></div></section>' : '') +
       (feat.length ? '<section class="sec"><header><h2>Destaques</h2><span class="dim sm">novidades nas livrarias</span></header><div class="shelfrow feat">' + feat.map(featCard).join('') + '</div></section>' : '') +
@@ -2042,7 +2046,7 @@ function bookSheet(id){
     (e ? '<div class="row" style="margin-top:8px">' + ((b.genres || []).includes('+18') || b.mature === true ? '<span class="sm dim">Livro para maiores de 18</span>' : '<button class="sm dim" style="min-height:44px" data-act="mature" data-id="' + esc(id) + '" aria-pressed="' + !!e.mature + '">' + (e.mature ? 'Tirar a marca +18' : 'Marcar como +18') + '</button>') + '<span class="sp"></span><button class="sm dim" style="min-height:44px" data-act="setshelf" data-id="' + esc(id) + '" data-v="">Tirar da estante</button></div>' : '') +
     (st === 'lido' && e ? '<div class="card pad" style="margin-top:8px"><div class="row" style="flex-wrap:wrap;gap:10px"><label class="f" for="fdate" style="margin:0;flex:1;min-width:120px">Terminei em</label><input class="in" type="date" id="fdate" data-id="' + esc(id) + '" value="' + (e.finished_at ? dstr(new Date(e.finished_at)) : dstr()) + '" max="' + dstr() + '" min="1950-01-01" style="width:auto"></div><p class="sm dim" style="margin:6px 0 0">Leu este livro noutro ano? Mude a data e ele passa a contar nesse ano.</p></div>' : '') +
     (st === 'lendo' ? '<form class="card pad" id="pform" data-id="' + esc(id) + '" style="margin-top:8px"><label class="f" for="pg" style="margin-top:0">Em que página vai?</label><div class="row"><input class="in" id="pg" type="number" inputmode="numeric" min="0" max="99999" value="' + (e.progress || 0) + '" style="flex:1 1 0;min-width:72px;text-align:center"><span class="dim nowrap">de</span><input class="in" id="pt" type="number" inputmode="numeric" min="1" max="20000" value="' + (b.pages || '') + '" aria-label="Total de páginas" placeholder="total" style="flex:1 1 0;min-width:72px;text-align:center"><button class="btn">Guardar</button></div><div class="sm dim" style="margin-top:6px">Pode mudar o total: com letra maior no telemóvel, o livro tem mais páginas.</div><div class="bar" style="height:8px;margin-top:12px"><i style="width:' + (b.pages ? Math.round((e.progress || 0) / b.pages * 100) : 0) + '%"></i></div></form>' : '') +
-    (st === 'lido' ? RS : '') + '<div id="syn">' + synopsis(b) + '</div>' + '<button class="btn ghost sm" style="margin-top:12px" data-act="sharebook" data-id="' + esc(b.id) + '">' + ic('share') + 'Partilhar livro</button>' + (loadSugg(b), '<div id="sugg">' + suggHtml(b) + '</div>') +
+    (st === 'lido' ? RS : '') + '<div id="syn">' + synopsis(b) + '</div>' + '<button class="btn ghost sm" style="margin-top:12px" data-act="sharebook" data-id="' + esc(b.id) + '">' + ic('share') + 'Partilhar livro</button>' + (ME ? ' <button class="btn ghost sm" style="margin-top:12px" data-act="sendbook" data-id="' + esc(b.id) + '">Enviar a um amigo</button>' : '') + (loadSugg(b), '<div id="sugg">' + suggHtml(b) + '</div>') +
     (st !== 'lido' ? RS : '') +
     quotesSec(id) + (readers.length ? '<section class="sec"><header><h3>A ler ou já leram</h3></header><div class="row" style="flex-wrap:wrap">' + readers.slice(0, 10).map(p => '<button data-act="person" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + '" title="' + esc(p.name) + '">' + avatar(p) + '</button>').join('') + '</div></section>' : '') +
     '<section class="sec"><header><h3>O que dizem os leitores</h3><span class="dim sm">' + revs.length + '</span></header>' + (revs.length ? revs.map(x => { const p = profile(x.user_id) || {name:'Leitor'};
@@ -2942,7 +2946,7 @@ const EN = {
 'Modo local. A reiniciar…':'Local mode. Restarting…','Aspeto':'Look','Clássico':'Classic','Sair':'Exit','Desfazer':'Undo','Voltar':'Back','Seguidores':'Followers','A ler agora:':'Reading now:','Lido em':'Read in',
 'Quem segue':'Following','Conta':'Account','Português':'Português','English':'English','Idioma alterado.':'Language changed.'
 };
-const EN_RX = [[/^novidades nas livrarias$/, 'new in bookstores'], [/^Meta batida\. O resto é bónus\.$/, 'Goal smashed. The rest is a bonus.'], [/^faltam (\d+) páginas$/, '$1 pages to go'], [/^3 dias grátis para rever o seu ano de leitura: retrospetiva, identidade literária e mapa\.$/, '3 days free to relive your reading year: year in review, literary identity and map.'],
+const EN_RX = [[/^Enviar a um amigo$/, "Send to a friend"], [/^Enviar «(.+)»$/, "Send «$1»"], [/^Só aparecem as pessoas que segue e que o seguem de volta\.$/, "Only people you follow who follow you back appear here."], [/^Só pode enviar livros a quem segue e que o segue de volta\. Siga um amigo e peça-lhe que o siga também\.$/, "You can only send books to people you follow who follow you back. Follow a friend and ask them to follow you too."], [/^Só pode enviar a quem se seguem mutuamente\.$/, "You can only send to mutual followers."], [/^Enviado a (.+)\.$/, "Sent to $1."], [/^enviou-lhe (.+)$/, "sent you $1"], [/^novidades nas livrarias$/, 'new in bookstores'], [/^Meta batida\. O resto é bónus\.$/, 'Goal smashed. The rest is a bonus.'], [/^faltam (\d+) páginas$/, '$1 pages to go'], [/^3 dias grátis para rever o seu ano de leitura: retrospetiva, identidade literária e mapa\.$/, '3 days free to relive your reading year: year in review, literary identity and map.'],
  [/^(\d+)% parecido$/, (m, n) => n + '% similar'],
  [/^(\d+) livros?$/, (m, n) => n + (n === '1' ? ' book' : ' books')],
  [/^(\d+) páginas?$/, (m, n) => n + (n === '1' ? ' page' : ' pages')],
@@ -3039,7 +3043,7 @@ const ES = {"Leitura Diária Plus":"Leitura Diária Plus","Experimentar 3 dias g
 const MES = {janeiro:'enero',fevereiro:'febrero','março':'marzo',abril:'abril',maio:'mayo',junho:'junio',julho:'julio',agosto:'agosto',setembro:'septiembre',outubro:'octubre',novembro:'noviembre',dezembro:'diciembre',jan:'ene',fev:'feb',mar:'mar',abr:'abr',mai:'may',jun:'jun',jul:'jul',ago:'ago',set:'sept',out:'oct',nov:'nov',dez:'dic'};
 const esDate = s => s.replace(/(\d+) (de )?([a-zç]+)(?: de (\d{4}))?/g, (m, d, de, mo, y) => MES[mo] ? d + ' ' + (de ? 'de ' : '') + MES[mo] + (y ? (de ? ' de ' : ' ') + y : '') : m);
 const esN = (n, a, b) => n + ' ' + (n === '1' ? a : b);
-const ES_RX = [[/^novidades nas livrarias$/, 'novedades en librerías'], [/^Meta batida\. O resto é bónus\.$/, 'Meta superada. Lo demás es extra.'], [/^faltam (\d+) páginas$/, 'faltan $1 páginas'], [/^3 dias grátis para rever o seu ano de leitura: retrospetiva, identidade literária e mapa\.$/, '3 días gratis para revivir tu año lector: resumen, identidad lectora y mapa.'],
+const ES_RX = [[/^Enviar a um amigo$/, "Enviar a un amigo"], [/^Enviar «(.+)»$/, "Enviar «$1»"], [/^Só aparecem as pessoas que segue e que o seguem de volta\.$/, "Solo aparecen las personas que sigues y que te siguen."], [/^Só pode enviar livros a quem segue e que o segue de volta\. Siga um amigo e peça-lhe que o siga também\.$/, "Solo puedes enviar libros a quien sigues y te sigue. Sigue a un amigo y pídele que te siga también."], [/^Só pode enviar a quem se seguem mutuamente\.$/, "Solo puedes enviar a seguidores mutuos."], [/^Enviado a (.+)\.$/, "Enviado a $1."], [/^enviou-lhe (.+)$/, "te envió $1"], [/^novidades nas livrarias$/, 'novedades en librerías'], [/^Meta batida\. O resto é bónus\.$/, 'Meta superada. Lo demás es extra.'], [/^faltam (\d+) páginas$/, 'faltan $1 páginas'], [/^3 dias grátis para rever o seu ano de leitura: retrospetiva, identidade literária e mapa\.$/, '3 días gratis para revivir tu año lector: resumen, identidad lectora y mapa.'],
  [/^(\d+)% parecido$/, '$1 % parecido'], [/^(\d+) livros?$/, (m, n) => esN(n, 'libro', 'libros')], [/^(\d+) páginas?$/, (m, n) => esN(n, 'página', 'páginas')],
  [/^Desafio (\d{4})$/, 'Reto $1'], [/^(\d+) de (\d+) livros · (.*)$/, (m, a, b, c) => a + ' de ' + b + ' libros · ' + tr(c)], [/^(\d+) de (\d+)$/, '$1 de $2'],
  [/^Bem-vindo, (.+)!$/, '¡Bienvenido, $1!'], [/^Vou na página (\d+)(?: de (\d+))?/, (m, a, b) => 'Voy por la página ' + a + (b ? ' de ' + b : '')],
@@ -3209,6 +3213,9 @@ document.addEventListener('click', async e => {
       case 'sharetxt': { closeSheet(); const b = shareKind !== 'perfil' && ui.shareBookId && book(ui.shareBookId); if (b) shareBook(b); else shareProfile(); break; }
     case 'sharekind': shareSheet(v); break;
     case 'sharego': shareGo(); break;
+    case 'sendbook': { const b = book(id) || remote[id]; if (!b) break; const mut = following(ME.id).filter(u => following(u).includes(ME.id)).map(profile).filter(Boolean);
+      openSheet('<h2>Enviar «' + esc(b.title) + '»</h2>' + (mut.length ? '<p class="dim sm" style="margin:4px 0 12px">Só aparecem as pessoas que segue e que o seguem de volta.</p><div class="card list">' + mut.map(p => '<button class="li nrow" data-act="sendto" data-id="' + esc(b.id) + '" data-v="' + esc(p.id) + '">' + avatar(p) + '<span style="flex:1;text-align:left"><b>' + esc(p.name) + '</b></span></button>').join('') + '</div>' : '<p class="dim" style="margin-top:8px">Só pode enviar livros a quem segue e que o segue de volta. Siga um amigo e peça-lhe que o siga também.</p>')); break; }
+    case 'sendto': { const b0 = book(id) || remote[id], p = profile(v); if (!b0 || !p) break; const b = ensureBook(b0) || b0; if (!following(ME.id).includes(v) || !following(v).includes(ME.id)) { toast('Só pode enviar a quem se seguem mutuamente.'); break; } put('book_sends', {id:uuid(), from_id:ME.id, to_id:v, book_id:b.id, created_at:iso(NOW())}); closeSheet(); toast('Enviado a ' + p.name + '.'); break; }
     case 'sharebook': { const b = book(id) || remote[id]; if (b) shareBook(b); break; }
     case 'invite': inviteSheet(); break;
     case 'invitego': shareTextOut(inviteText()); break;
