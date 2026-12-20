@@ -1532,11 +1532,11 @@ function epubSafe(src, type){ const P = new DOMParser(); let doc = P.parseFromSt
     const m = doc.createElementNS(root.namespaceURI, 'meta'); m.setAttribute('http-equiv', 'Content-Security-Policy'); m.setAttribute('content', "script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'"); hd.prepend(m); }
   return new XMLSerializer().serializeToString(doc); }
 // motor de leitura (foliate-js, MIT): só se carrega quando alguém abre um livro
-// Na app Android a página vem de file:// e o WebView não deixa ler molduras blob: (o livro abria em branco). Aí o capítulo entra por srcdoc, que herda a origem da página.
+// Na app Android a página vem de file:// e o WebView não deixa ler molduras blob: (o livro abria em branco). Aí o capítulo é escrito na própria moldura vazia: sem navegação, o WebView não a bloqueia nem a desvia (shouldOverrideUrlLoading).
 if (location.protocol === 'file:') { const src = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src');
   Object.defineProperty(HTMLIFrameElement.prototype, 'src', {configurable:true, enumerable:true, get:src.get, set(v){ if (!/^blob:/.test(v)) { src.set.call(this, v); return; }
     fetch(v).then(r => r.blob()).then(async b => { const t = await b.text(), P = new DOMParser(); let d = P.parseFromString(t, /svg/.test(b.type) ? 'image/svg+xml' : /xml/.test(b.type) ? 'application/xhtml+xml' : 'text/html'); if (d.getElementsByTagName('parsererror').length) d = P.parseFromString(t, 'text/html');
-      this.srcdoc = '<!DOCTYPE html>' + document.implementation.createHTMLDocument('').importNode(d.documentElement, true).outerHTML; }).catch(() => toast('Não foi possível mostrar esta parte do livro.')); }}); }
+      const out = '<!DOCTYPE html>' + document.implementation.createHTMLDocument('').importNode(d.documentElement, true).outerHTML, cd = this.contentDocument; if (!cd) { this.srcdoc = out; return; } cd.open(); cd.write(out); cd.close(); }).catch(() => toast('Não foi possível mostrar esta parte do livro.')); }}); }
 function readerLib(){ window.__rdSandbox = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Android/.test(navigator.userAgent) ? 'allow-same-origin allow-scripts' : 'allow-same-origin'; if (window.Foliate) return Promise.resolve(true); if (window.__rdLoad) return window.__rdLoad;
   const add = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); });
   return window.__rdLoad = add('vendor/foliate.min.js').catch(() => add('https://leituradiaria.github.io/app/vendor/foliate.min.js'))
@@ -1600,7 +1600,9 @@ async function readerOpen(id){ const b = book(id); let buf = null; try { buf = a
   view.book.transformTarget?.addEventListener('data', ({detail}) => { if (/html|xml|svg/.test(detail.type)) detail.data = Promise.resolve(detail.data).then(d => typeof d === 'string' ? epubSafe(d, detail.type) : d).catch(() => ''); });
   view.renderer.setAttribute('margin', '44px'); view.renderer.setAttribute('gap', '7%');
   readerStyle();
-  await view.init({lastLocation:localStorage.getItem('ld-epub-cfi:' + id) || null, showTextStart:true}); }
+  // se a página não aparecer, dizê-lo em vez de deixar o ecrã em branco
+  const rd = RD, fail = e => { if (RD === rd && !rd.cfi) toast('O livro abriu, mas não foi possível mostrar a página. Envie este código: ' + String(e && e.message || e).slice(0, 90)); }, tm = setTimeout(() => fail('sem página em 12 s'), 12e3);
+  try { await view.init({lastLocation:localStorage.getItem('ld-epub-cfi:' + id) || null, showTextStart:true}); } catch (e) { clearTimeout(tm); fail(e); } }
 function readerStyle(){ if (!RD) return; const S = rset(), T = RTHEMES.find(t => t[0] === S.t) || RTHEMES[1], el = $('#reader');
   el.style.background = T[2]; el.style.color = T[3]; el.dataset.dark = T[0] === 'cinza' || T[0] === 'escuro' || T[0] === 'preto' ? '1' : ''; RD.view.style.setProperty('--overlayer-highlight-opacity', el.dataset.dark ? '.42' : '.5'); RD.view.style.setProperty('--overlayer-highlight-blend-mode', el.dataset.dark ? 'screen' : 'multiply');
   const fam = RFAM[S.fam] ? 'font-family:' + RFAM[S.fam] + ' !important;' : '', wk = {m:'.3px', f:'.6px'}[S.w];
