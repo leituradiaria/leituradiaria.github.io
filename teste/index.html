@@ -1538,6 +1538,7 @@ function readerLib(){ window.__rdSandbox = /AppleWebKit/.test(navigator.userAgen
     .then(() => !!window.Foliate).catch(() => { window.__rdLoad = null; toast('Não foi possível carregar o leitor. Verifique a ligação à internet.'); return false; }); }
 const BOOK_EXT = /\.(epub|mobi|azw3?|fb2|fbz|cbz)$/i;
 async function epubImport(buf, name, sample){ const ext = (String(name || '').match(BOOK_EXT) || ['.epub'])[0].toLowerCase();
+  if (new TextDecoder('latin1').decode(new Uint8Array(buf, 0, Math.min(5, buf.byteLength))) === '%PDF-') { openSheet('<h2>Este livro é um PDF</h2><p class="dim">A app ainda não abre PDF. Peça ou converta o livro para EPUB e volte a escolhê-lo.</p><button class="btn" style="width:100%;margin-top:16px" data-act="close">Percebi</button>'); return; }
   try { await epubOpen(buf); } catch (e) { if (e.message === 'DRM') { toast('Este livro está protegido pela loja onde o comprou (DRM) e não abre aqui.'); return; } }
   if (!await readerLib()) return;
   let bk; try { bk = await Foliate.makeBook(new File([buf], 'livro' + ext)); if (!bk.sections || !bk.sections.length) throw 0; } catch (e) { toast('Não foi possível abrir este ficheiro. A app abre EPUB, MOBI, AZW3, FB2 e CBZ sem proteção anticópia.'); return; }
@@ -2717,7 +2718,11 @@ function deleteSheet(){ openSheet('<h2>Apagar a minha conta</h2><p class="dim">I
 window.__ldImport = txt => { if (!txt) return; if (!ME) { ui.pendingImport = txt; toast('Entre na sua conta para importar os livros.'); return; }
   if (!/[,;\t]/.test(txt.split('\n')[0] || '')) { toast('Este ficheiro não parece uma lista de livros (CSV).'); return; }
   toast('A importar os livros…'); runImport(txt); };
-function afterLoginLinks(){ if (!ui.pendingImport) { try { const p = A && A.pendingImport ? A.pendingImport() : ''; if (p) ui.pendingImport = p; } catch (e) {} }
+/* Livro aberto a partir de outra app («Abrir com» ou Partilhar): vem do Android aos bocados. Sem conta aberta, espera pelo login */
+window.__ldBook = async () => { if (!A || !A.pendingBook) return; if (!ME) { toast('Entre na sua conta para abrir o livro.'); return; } const name = A.pendingBook(); if (!name) return;
+  toast('A abrir o livro…'); const parts = []; let off = 0, s; while ((s = A.bookChunk(off))) { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)); parts.push(u); off += u.length; await new Promise(r => setTimeout(r)); }
+  try { await epubImport(await new Blob(parts).arrayBuffer(), name); } catch (e) { toast('Não foi possível abrir este livro.'); } };
+function afterLoginLinks(){ if (ME) setTimeout(() => window.__ldBook(), 600); if (!ui.pendingImport) { try { const p = A && A.pendingImport ? A.pendingImport() : ''; if (p) ui.pendingImport = p; } catch (e) {} }
   if (ui.pendingImport && ME) { const t = ui.pendingImport; ui.pendingImport = null; setTimeout(() => window.__ldImport(t), 600); }
   if (ui.pendingHandle) { const h = ui.pendingHandle; ui.pendingHandle = null; setTimeout(() => openHandle(h), 400); } }
 function shareOut(text, done){ if (A && A.shareText) A.shareText(text); else if (navigator.share) navigator.share({text}).catch(() => {}); else copyText(text, done || 'Texto copiado. Cole onde quiser.'); }
