@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="139">
+<meta name="ld-web" content="140">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -650,7 +650,7 @@ button.idc[aria-pressed="false"]{color:var(--dim);background:var(--surface);bord
 /* Fundo claro: desenho claro original; as cores da app escurecem para se lerem em branco */
 :root[data-bg="claro"]{color-scheme:light;--accent:#8a5a12;--mark:#8a5a12;--go:#8a5a12;--go-ink:#fff;--g1:#c8832a;--g2:#8a5a12;--g3:#5a3a0c;--grgb:200,131,42;--mark-soft:rgba(200,131,42,.14)}
 :root[data-bg="claro"][data-tint]{--accent:var(--g2);--mark:var(--g2);--go:var(--g2);--go-ink:#fff}
-:root[data-bg="claro"] .sheet,:root[data-bg="claro"] nav.tabs{background:#fffdf8}
+:root[data-bg="claro"] .sheet,:root[data-bg="claro"] nav.tabs{background:#fffdf8}:root[data-bg="claro"] .bdot,:root[data-bg="claro"] .btn.gold{color:#fff}
 /* Modo e-ink: ecrãs de tinta eletrónica atualizam devagar e só mostram tons de cinzento */
 :root[data-eink]{--bg:#fff!important;--surface:#fff!important;--surface-2:#f0f0f0!important;--line:#000!important;--ink:#000!important;--dim:#333!important;--accent:#000!important;--mark:#000!important;--go:#000!important;--go-ink:#fff!important;--g1:#000!important;--g2:#000!important;--g3:#000!important;--grgb:0,0,0!important;color-scheme:light!important}
 :root[data-eink] body{background:#fff!important;color:#000}
@@ -2243,7 +2243,7 @@ function viewNumeros(){
   const y = ui.year, S = yearStats(ME.id, y), mx = Math.max(1, ...S.months), cm = new Date().getMonth();
   const fav = S.genres[0] ? S.genres[0][0] : '—';
   const report = S.lidos.length ? 'Em ' + y + ' li ' + plural(S.lidos.length, 'livro', 'livros') + ' e ' + S.pages.toLocaleString('pt-PT') + ' páginas' + (S.genres[0] ? ', sobretudo ' + fav : '') + '.' + (S.best && S.best.r ? ' O favorito foi ' + S.best.b.title + '.' : '') + ' (Leitura Diária)' : '';
-  return '<header class="band screen"><div class="wrap"><div class="row" style="margin-bottom:16px"><h1 style="font-size:30px">Os seus números</h1><span class="sp"></span><select id="year" class="in" style="width:auto;min-height:44px;padding:6px 10px;background:var(--surface);color:var(--ink);border-color:var(--line)" aria-label="Ano">' + years.map(v => '<option value="' + v + '"' + (v === y ? ' selected' : '') + ' >' + v + '</option>').join('') + '</select></div>' +
+  return '<header class="band screen"><div class="wrap"><div class="row" style="margin-bottom:16px"><h1 style="font-size:30px">Os seus números</h1><span class="sp"></span><select id="year" class="in" style="width:auto;flex:none;min-width:96px;min-height:44px;padding:6px 10px;background:var(--surface);color:var(--ink);border-color:var(--line)" aria-label="Ano">' + years.map(v => '<option value="' + v + '"' + (v === y ? ' selected' : '') + ' >' + v + '</option>').join('') + '</select></div>' +
     '<div class="dim">Em ' + y + '</div><div class="row" style="align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big">' + S.lidos.length + '</span><span style="font-family:var(--serif);font-size:20px">' + (S.lidos.length === 1 ? 'livro lido' : 'livros lidos') + (y === YEAR ? ' · meta de ' + (ME.annual_goal || 12) : '') + '</span></div>' +
     '<div class="kpis"><div class="kpi"><b>' + S.pages.toLocaleString('pt-PT') + '</b><span>páginas</span></div><div class="kpi"><b>' + (S.avg ? S.avg.toFixed(1) + '★' : '—') + '</b><span>nota média</span></div><div class="kpi"><b>' + esc(fav) + '</b><span>género favorito</span></div><div class="kpi"><b>' + bestStreak(ME.id) + '</b><span>dias seguidos (recorde)</span></div></div>' +
     '<div class="row" style="margin-top:18px;gap:8px"><button class="btn gold sm" style="flex:1;justify-content:center" data-act="retro" data-v="' + y + '">' + ic('spark') + 'Retrospetiva</button>' + (report ? '<button class="btn mark sm" style="flex:1;justify-content:center" data-act="copy" data-v="' + esc(report) + '">Copiar resumo</button>' : '') + '</div>' + (false ? ' <button class="btn line sm" style="margin-top:18px;color:var(--ink)" data-act="pdf" data-v="' + y + '">' + ic('pdf') + 'Exportar PDF</button>' : '') + '</div></header>' +
