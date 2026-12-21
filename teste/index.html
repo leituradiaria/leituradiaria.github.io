@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt" data-look="3d" data-bg="marinho" translate="no" class="notranslate">
+<html lang="pt" data-look="3d" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8"><meta name="google" content="notranslate">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
@@ -9,8 +9,8 @@
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
-<meta name="theme-color" content="#081120" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#081120" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#16100a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16100a" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://is1-ssl.mzstatic.com"><link rel="preconnect" href="https://itunes.apple.com"><link rel="preconnect" href="https://covers.openlibrary.org">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Merriweather:wght@400;700;900&family=Lato:wght@400;700;900&display=swap">
@@ -994,7 +994,7 @@ const DEMO2 = [['depoisdeti','lido',4,110,'Chorei no autocarro. Fica o aviso.'],
 const DEMO = {id:'u-demo',name:'Sofia Marques',handle:'sofiamarques',bio:'Leio um pouco todas as noites. Romance, clássicos e o que me recomendarem.',color:'#6e1a2e',goal:14,email:'demo@leitura.app',pass:'demo123',
   reads:[['alquimista','lido',5,320,'Li numa tarde de chuva e fiquei com vontade de largar tudo e partir. Simples, mas certeiro.'],['principe','lido',5,290],['metamorfose','lido',4,262],['horaestrela','lido',4,230,'Curto e devastador. A Macabéa fica connosco muito tempo depois.'],['habitos','lido',3,200,'Útil, mas repete muito a mesma ideia.'],['hobbit','lido',5,170],['orgulho','lido',4,140],['tortoarado','lido',5,110,'O melhor livro que li este ano. A voz das irmãs é inesquecível.'],['ricardoreis','lido',4,85],['orwell','lido',5,60],['capitaes','lido',4,33],['sapiens','lido',3,14],
     ['maias','lido',4,420],['brascubas','lido',5,450],['cemanos','lido',5,500],
-    ['casmurro','lendo',0,20,null,86],['duna','lendo',0,9,null,214],['grandesertao','quero',0,40],['desassossego','quero',0,70]].concat(DEMO2, DEMO3)};
+    ['casmurro','lendo',0,20,null,86],['cegueira','lendo',0,9,null,214],['grandesertao','quero',0,40],['desassossego','quero',0,70]].concat(DEMO2, DEMO3)};
 
 /* ---------- Cache (mesma forma das tabelas Supabase) ---------- */
 const TABLES = ['profiles','books','shelves','reviews','reading_logs','activities','follows','activity_likes','user_badges','activity_comments','plus','clubs','club_members','club_posts','quotes','club_votes','book_sends'];
@@ -2868,7 +2868,7 @@ let pendingPhoto = null;
 
 /* ---------- Render e navegação ---------- */
 /* Aparência: '3d' (demonstração) ou 'classico'. Muda na hora, sem reinstalar. */
-function applyLook(){ delete document.documentElement.dataset.eink; const on = !(ME && prefs().bg === 'claro'); if (on) document.documentElement.dataset.look = '3d'; else delete document.documentElement.dataset.look; const okL = k => FREE_LOOK.includes(k) || (ME && isPlus(ME.id)), t = ME && okL(prefs().tint || '') ? prefs().tint || '' : ''; if (t) document.documentElement.dataset.tint = t; else delete document.documentElement.dataset.tint; const bgv = ME && okL(prefs().bg || '') ? prefs().bg || '' : ''; document.documentElement.dataset.bg = bgv || 'marinho'; /* marinho é o fundo padrão; «cafe» (sem regra CSS) é o castanho antigo */ }
+function applyLook(){ delete document.documentElement.dataset.eink; const on = !(ME && prefs().bg === 'claro'); if (on) document.documentElement.dataset.look = '3d'; else delete document.documentElement.dataset.look; const okL = k => ['', 'oceano', 'noite', 'claro'].includes(k) || (ME && isPlus(ME.id)), t = ME && okL(prefs().tint || '') ? prefs().tint || '' : ''; if (t) document.documentElement.dataset.tint = t; else delete document.documentElement.dataset.tint; const bgv = ME && okL(prefs().bg || '') ? prefs().bg || '' : ''; if (bgv) document.documentElement.dataset.bg = bgv; else delete document.documentElement.dataset.bg; }
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 function coverflow(el){ if (document.documentElement.dataset.look !== '3d' || RM.matches || document.documentElement.dataset.eink) return; const er = el.getBoundingClientRect(), mid0 = er.left + er.width / 2;
   el.querySelectorAll('.hcard').forEach(c => { const r = c.getBoundingClientRect(), d = Math.max(-1, Math.min(1, (r.left + r.width / 2 - mid0) / er.width)); c.style.transform = 'rotateY(' + (-d * 26).toFixed(1) + 'deg) scale(' + (1 - Math.abs(d) * .08).toFixed(3) + ')'; }); }
@@ -2936,8 +2936,8 @@ function plusCard(){ const on = isPlus(ME.id);
   if (on) return '';
   return '<button type="button" class="sec card pad pluscard" data-act="plusopen"><div class="row" style="gap:12px;flex-wrap:nowrap"><span class="plusb lg">Plus</span><div style="flex:1"><b>' + (on ? 'Leitura Diária Plus ativo' : 'Experimente o Plus') + '</b><div class="sm dim">' + (on ? 'Ativo ' + plusUntil() + '. Identidade literária, cores, fundos e mais.' : trialUsed() ? 'Identidade literária, retrospetiva completa, mapa de leitura e mais.' : '3 dias grátis para rever o seu ano de leitura: retrospetiva, identidade literária e mapa.') + '</div></div>' + ic('chev') + '</div></button>'; }
 const TINTS = [['','Âmbar','#e8b45c'],['oceano','Oceano','#7cb8ee'],['aco','Aço','#9fb3c8'],['cobre','Cobre','#d98a4e'],['oliva','Oliva','#a8b56a'],['esmeralda','Esmeralda','#6cc3a0'],['rubi','Rubi','#e8737a'],['lavanda','Lavanda','#b9a3f0']];
-const BGLIST = [['claro','Claro','#ffffff','#efe7d8'],['','Marinho','#17243d','#040810'],['cafe','Café','#2a1d10','#120c07'],['noite','Noite','#1c2540','#080b16'],['floresta','Floresta','#1b2d23','#07100b'],['vinho','Vinho','#341a23','#10060a'],['grafite','Grafite','#2a2c30','#0a0b0c'],['aurora','Aurora','#16404a','#2a1850'],['carbono','Carbono','#1b1b1e','#000000'],['couro','Couro','#3b2414','#0a0502']];
-const FREE_LOOK = ['', 'cafe', 'oceano', 'noite', 'claro']; // grátis: Âmbar e Oceano (cor), Claro, Café e Noite (fundo); o resto é Plus
+const BGLIST = [['claro','Claro','#ffffff','#efe7d8'],['','Café','#2a1d10','#120c07'],['noite','Noite','#1c2540','#080b16'],['floresta','Floresta','#1b2d23','#07100b'],['vinho','Vinho','#341a23','#10060a'],['grafite','Grafite','#2a2c30','#0a0b0c'],['aurora','Aurora','#16404a','#2a1850'],['marinho','Marinho','#17243d','#040810'],['carbono','Carbono','#1b1b1e','#000000'],['couro','Couro','#3b2414','#0a0502']];
+const FREE_LOOK = ['', 'oceano', 'noite', 'claro']; // grátis: Âmbar e Oceano (cor), Claro, Café e Noite (fundo); o resto é Plus
 const lookLock = k => !FREE_LOOK.includes(k) && !isPlus(ME.id) ? ' <span class="plusb">Plus</span>' : '';
 function goalRow(){ return '<button class="card li" data-act="goal" style="width:100%;margin-bottom:10px">' + ic('target') + '<div style="flex:1;text-align:left"><b>Meta de livros do ano</b><div class="sm dim">' + (ME.annual_goal || 12) + ' livros em ' + YEAR + ' · toque para mudar</div></div>' + ic('chev') + '</button>'; }
 function plusPanel(){ const n = identityOf(ME).length, on = isPlus(ME.id), pd = +prefs().pday || 0;
