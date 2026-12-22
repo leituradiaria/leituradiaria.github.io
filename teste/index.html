@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="147">
+<meta name="ld-web" content="148">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -3443,7 +3443,10 @@ function i18n(root){ if (lang() === 'pt' || !root) return;
 new MutationObserver(ms => { if (lang() === 'pt') return; ms.forEach(m => m.addedNodes.forEach(i18n)); }).observe(document.documentElement, {childList:true, subtree:true});
 
 // A app Android chama isto quando descarregou uma versão nova desta página: aplica-se ao tocar, ou sozinha na próxima abertura.
-window.__ldUpdateReady = () => { const ask = () => { if (sheetOpen() || retroOpen()) { setTimeout(ask, 20000); return; } toast('Há uma versão nova da Leitura Diária.', () => { try { A.applyUpdate(); } catch (e) {} }, 'Atualizar'); }; ask(); };
+window.__ldUpdateReady = () => {
+  // Sem sessão (acabou de instalar): atualiza já, sem perguntar. A meio de escrever ou do login do Google, fica para a próxima abertura.
+  if (!ME) { if (!$('#gload') && ![...document.querySelectorAll('#aform .in')].some(i => i.value)) try { A.applyUpdate(); } catch (e) {} return; }
+  const ask = () => { if (sheetOpen() || retroOpen()) { setTimeout(ask, 20000); return; } toast('Há uma versão nova da Leitura Diária.', () => { try { A.applyUpdate(); } catch (e) {} }, 'Atualizar'); }; ask(); };
 let tt; function toast(m, undo, label){ const t = $('#toast'); t.textContent = m; t.classList.toggle('act', !!undo);
   if (undo) { const u = document.createElement('button'); u.type = 'button'; u.className = 'undo'; u.textContent = label || 'Desfazer'; u.onclick = () => { clearTimeout(tt); t.classList.remove('show', 'act'); undo(); }; t.append(' ', u); }
   t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show', 'act'), undo ? (label ? 10000 : 6000) : 2600); }
