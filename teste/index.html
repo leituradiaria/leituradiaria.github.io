@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="149">
+<meta name="ld-web" content="150">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -691,7 +691,11 @@ html.reading .sheet:not(.on){box-shadow:none;visibility:hidden}
 #reader .rfoot input{flex:1;min-width:0;accent-color:currentColor;min-height:32px}
 #reader .rfoot span{opacity:.7;white-space:nowrap;max-width:48%;overflow:hidden;text-overflow:ellipsis}
 #rsel{position:absolute;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px 6px 4px 14px;border-radius:999px;background:#1d1a17;color:#f3ede3;box-shadow:0 6px 24px rgba(0,0,0,.35);z-index:2;white-space:nowrap;max-width:calc(100% - 16px)}
-#rsel[hidden]{display:none}
+#rsel[hidden],#rvoz[hidden]{display:none}
+#rvoz{display:flex;align-items:center;gap:2px;height:56px;padding:0 6px env(safe-area-inset-bottom);box-sizing:content-box;box-shadow:0 -1px 0 rgba(128,128,128,.25);background:inherit;z-index:4;font-size:13px}
+#rvoz .rvn{flex:1;min-width:0;justify-content:flex-start;padding:0 8px;font-weight:600}#rvoz .rvn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#reader.voz .rinfo{padding-bottom:6px}#reader.voz .rfoot{bottom:calc(56px + env(safe-area-inset-bottom));padding-bottom:12px}#reader.voz #rsel{bottom:calc(96px + env(safe-area-inset-bottom))}
+.rvg .btn{flex-direction:column;gap:2px;min-height:64px;justify-content:center}.rvg small{font-weight:500;opacity:.75}.rvg .btn:disabled{opacity:.45}
 #reader #rsel .rdot,.rcols .rdot{min-width:36px;min-height:36px;width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.75);padding:0}
 .rcols .rdot{width:44px;height:44px;border-color:var(--line)}
 .rdot.on{outline:3px solid var(--accent);outline-offset:2px}
@@ -1591,14 +1595,14 @@ async function readerOpen(id){ const b = book(id); let buf = null; try { buf = a
   if (RD) readerClose();
   let hl = []; try { hl = JSON.parse(localStorage.getItem('ld-epub-hl:' + id) || '[]'); } catch (e) {}
   let el = $('#reader'); if (!el) { el = document.createElement('div'); el.id = 'reader'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Leitor'); document.body.appendChild(el); }
-  el.innerHTML = '<div class="rbar"><button data-act="rclose" aria-label="Fechar o livro">' + ic('x') + '</button><b>' + esc(b.title) + '</b><button data-act="rstats" aria-label="Estatísticas do livro">' + ic('chart') + '</button><button data-act="rtoc" aria-label="Índice e sublinhados">' + ic('layers') + '</button><button data-act="raa" aria-label="Letra e cor do fundo">Aa</button></div>' +
+  el.innerHTML = '<div class="rbar"><button data-act="rclose" aria-label="Fechar o livro">' + ic('x') + '</button><b>' + esc(b.title) + '</b>' + (vzCan() ? '<button data-act="rvoz" aria-label="Ouvir o livro">' + ic('headph') + '</button>' : '') + '<button data-act="rstats" aria-label="Estatísticas do livro">' + ic('chart') + '</button><button data-act="rtoc" aria-label="Índice e sublinhados">' + ic('layers') + '</button><button data-act="raa" aria-label="Letra e cor do fundo">Aa</button></div>' +
     '<div class="rhead" id="rhead"></div><div id="rview"></div><div class="rinfo"><span>' + esc(b.title) + '</span><span id="rpg"></span></div><div id="rsel" hidden>' + RCOLORS.map(c => '<button class="rdot" data-act="rhl" data-v="' + c[0] + '" style="background:' + c[1] + '" aria-label="Sublinhar a ' + c[2] + '"></button>').join('') + '<button class="rx" data-act="rhlx" aria-label="Tirar o sublinhado">' + ic('x') + '</button><button data-act="rquote">' + ic('quote') + 'Citação</button></div>' +
-    '<div class="rfoot"><input type="range" id="rprog" min="0" max="1000" value="0" aria-label="Posição no livro"><span id="rpos">0%</span></div>';
-  document.documentElement.classList.add('reading');
+    '<div class="rfoot"><input type="range" id="rprog" min="0" max="1000" value="0" aria-label="Posição no livro"><span id="rpos">0%</span></div><div id="rvoz" hidden></div>';
+  document.documentElement.classList.add('reading'); vzVoices(); // acorda a lista de vozes, que chega com atraso
   const view = document.createElement('foliate-view'); $('#rview').appendChild(view);
   RD = {id, view, hl, frac:0, sel:null, s0:rstatOf(id), t:Date.now(), at:Date.now(), ms:0, turns:0, tms:0};
   view.addEventListener('external-link', e => e.preventDefault()); // links de fora do livro não abrem nada
-  view.addEventListener('relocate', e => { if (!RD) return; if (RD.cfi) readerTick(1); const d = e.detail; RD.frac = d.fraction || 0; RD.idx = d.section ? d.section.current : 0; RD.cfi = d.cfi; RD.toc = d.tocItem; readerPos(); clearTimeout(RD.st); RD.st = setTimeout(readerSave, 500); });
+  view.addEventListener('relocate', e => { if (!RD) return; if (RD.cfi) readerTick(1); const d = e.detail; RD.frac = d.fraction || 0; RD.idx = d.section ? d.section.current : 0; RD.cfi = d.cfi; RD.toc = d.tocItem; readerPos(); clearTimeout(RD.st); RD.st = setTimeout(readerSave, 500); vzMoved(); });
   view.addEventListener('load', e => { const {doc, index} = e.detail; doc.addEventListener('selectionchange', () => readerSel(doc, index)); doc.addEventListener('click', ev => { const f = doc.defaultView.frameElement; readerTap(ev, (f ? f.getBoundingClientRect().left : 0) + ev.clientX, doc); }); });
   view.addEventListener('create-overlay', e => { if (RD) for (const a of RD.hl) if (a.i === e.detail.index) view.addAnnotation(a); });
   view.addEventListener('draw-annotation', e => { const {draw, annotation} = e.detail; draw(Foliate.Overlayer.highlight, {color:(RCOLORS.find(c => c[0] === annotation.color) || RCOLORS[0])[1]}); });
@@ -1674,7 +1678,7 @@ function epubShelf(){ if (!document.querySelector('.epstrip')) stripAt = Date.no
     return '<span class="epi" style="--i:' + L.findIndex(x => x[0] === id) + '"><button data-act="readepub" data-id="' + esc(id) + '" aria-label="Continuar a ler ' + esc(b.title) + ', ' + p + '%">' + cover(b) + '<span class="rpb"><i style="width:' + p + '%"></i></span><small>' + p + '%' + '</small></button><button class="epm" data-act="epubmenu" data-id="' + esc(id) + '" aria-label="Opções de ' + esc(b.title) + '">' + ic('more') + '</button></span>'; }).join('') + '</div>' : ''; }
 function readerPct(){ return RD ? (RD.frac > .985 ? 1 : RD.start || 0) : 0; }
 let readerShut = 0; document.addEventListener('click', e => { if (Date.now() - readerShut < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
-function readerClose(quiet){ if (!RD) return; readerShut = Date.now(); readerTick(0); readerSave(); const id = RD.id, b = book(id), cur = entry(ME.id, id), pct = readerPct();
+function readerClose(quiet){ if (!RD) return; vzStop(); readerShut = Date.now(); readerTick(0); readerSave(); const id = RD.id, b = book(id), cur = entry(ME.id, id), pct = readerPct();
   try { RD.view.close(); } catch (e) {} RD = null; const el = $('#reader'); if (el) el.remove(); document.documentElement.classList.remove('reading');
   // as páginas lidas no leitor contam para a meta, a sequência e os clubes
   if (!quiet && b && pct >= .99) { if ((cur || {}).status !== 'lido') setShelf(id, 'lido'); else render(); toast('Acabou «' + b.title + '». Parabéns! Está agora nos Lidos.'); return; }
@@ -3443,6 +3447,82 @@ EN_RX.unshift([/^melhor mês: (.+)$/, (m, s) => 'best month: ' + tr(s)]);
 EN_RX.push([/^(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)$/, m => MES_EN[m]], [/^meta (\d+)$/, 'goal $1'], [/^· restam? (\d+) este mês$/, '· $1 left this month'], [/^Última página marcada: (\d+)$/, 'Last page marked: $1'], [/^(\d+)% parecido consigo(?: · (\d+) livros? em comum)?$/, (m, a, b) => a + '% similar to you' + (b ? ' · ' + b + (b === '1' ? ' book' : ' books') + ' in common' : '')], [/^(\d+) livros? lidos? · (\d+) de (\d+) em (\d{4})$/, '$1 books read · $2 of $3 in $4'], [/^(\d+) livros? lidos? em (\d{4})$/, (m, n, y) => n + (n === '1' ? ' book' : ' books') + ' read in ' + y], [/^Tod[oa]s (\d+)$/, 'All $1'], [/^Ver mais (\d+)$/, 'See $1 more'], [/^Cumpriu o desafio de (\d+)\. Parabéns!$/, 'You completed your goal of $1. Congratulations!'], [/^Cerca de (\d+) horas? a ler(?:, (mais|menos) (\d+)% do que em (\d{4}))?\.$/, (m, h, d, p, y) => 'About ' + h + (h === '1' ? ' hour' : ' hours') + ' reading' + (d ? ', ' + p + '% ' + (d === 'mais' ? 'more' : 'less') + ' than in ' + y : '') + '.'], [/^Cor da app: (.+)\. Veja os botões, a barra de baixo e os gráficos\.$/, (m, c) => 'App colour: ' + tr(c) + '. See the buttons, the bottom bar and the charts.'], [/^E o autor que mais leu foi (.+)\.$/, 'And your most-read author was $1.'], [/^(\d+) livros? · (\d+) páginas · (.+)$/, (m, a, b, g) => a + (a === '1' ? ' book' : ' books') + ' · ' + b + ' pages · ' + tr(g)], [/^(Clássicos?|Ficção|Fábula|Romance|Fantasia|Ficção científica|Não ficção|Infantojuvenil|Terror|Poesia|Biografia|História) · (\d+)$/, (m, g, n) => tr(g) + ' · ' + n], [/^([\d ]+) de ([\d \u00a0]+) · (.+)$/, (m, a, b, c) => a + ' of ' + b + ' · ' + tr(c)], [/^Primeiro capítulo: (.+)$/, (m, c) => tr('Primeiro capítulo') + ': ' + tr(c)]);
 ES_RX.push([/^(\d+)% parecido consigo(?: · (\d+) livros? em comum)?$/, (m, a, b) => a + '% parecido a ti' + (b ? ' · ' + esN(b, 'libro', 'libros') + ' en común' : '')], [/^(\d+) livros? lidos? · (\d+) de (\d+) em (\d{4})$/, (m, n, a, b, y) => esN(n, 'libro leído', 'libros leídos') + ' · ' + a + ' de ' + b + ' en ' + y], [/^(\d+) livros? lidos? em (\d{4})$/, (m, n, y) => esN(n, 'libro leído', 'libros leídos') + ' en ' + y], [/^Tod[oa]s (\d+)$/, 'Todos $1'], [/^Ver mais (\d+)$/, 'Ver $1 más'], [/^Cerca de (\d+) horas? a ler(?:, (mais|menos) (\d+)% do que em (\d{4}))?\.$/, (m, h, d, p, y) => (h === '1' ? 'Cerca de 1 hora' : 'Unas ' + h + ' horas') + ' leyendo' + (d ? ', un ' + p + '% ' + (d === 'mais' ? 'más' : 'menos') + ' que en ' + y : '') + '.'], [/^Cor da app: (.+)\. Veja os botões, a barra de baixo e os gráficos\.$/, (m, c) => 'Color de la app: ' + tr(c) + '. Mira los botones, la barra inferior y los gráficos.'], [/^E o autor que mais leu foi (.+)\.$/, 'Y el autor que más has leído ha sido $1.'], [/^(\d+) livros? · (\d+) páginas · (.+)$/, (m, a, b, g) => esN(a, 'libro', 'libros') + ' · ' + b + ' páginas · ' + tr(g)], [/^(Clássicos?|Ficção|Fábula|Romance|Fantasia|Ficção científica|Não ficção|Infantojuvenil|Terror|Poesia|Biografia|História) · (\d+)$/, (m, g, n) => tr(g) + ' · ' + n], [/^([\d ]+) de ([\d \u00a0]+) · (.+)$/, (m, a, b, c) => a + ' de ' + b + ' · ' + tr(c)], [/^Primeiro capítulo: (.+)$/, (m, c) => tr('Primeiro capítulo') + ': ' + tr(c)]);
 EN['Entrar num clube é grátis. Criar um clube faz parte do Plus.'] = 'Joining a club is free. Creating one is part of Plus.'; ES['Entrar num clube é grátis. Criar um clube faz parte do Plus.'] = 'Entrar en un club es gratis. Crear uno forma parte de Plus.';
+/* Ouvir o livro: voz do próprio telemóvel (na app, o Android; no site, o browser). Grátis e o som segue para os fones sozinho. */
+Object.assign(I, {play:'<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', pausa:'<path d="M8 5v14M16 5v14" stroke-width="3"/>', antes:'<path d="M18 5l-9 7 9 7zM6 5v14"/>', depois:'<path d="M6 5l9 7-9 7zM18 5v14"/>'});
+const VZ = {on:false, paused:false, n:0, i:0, S:[]}, VZK = 'foliate-search:voz'; // com este prefixo o motor ignora os toques na frase marcada
+const vzSS = () => window.speechSynthesis;
+const vzCan = () => A ? !!A.ttsSpeak : !!(vzSS() && window.SpeechSynthesisUtterance);
+const vzCfg = () => { try { return Object.assign({g:'f', r:1}, JSON.parse(localStorage.getItem('ld-voz') || '{}')); } catch (e) { return {g:'f', r:1}; } };
+function vzVoices(){ try { return A ? JSON.parse(A.ttsVoices()) : vzSS().getVoices().map(v => ({name:v.name, lang:v.lang.replace('_', '-'), v})); } catch (e) { return []; } }
+// as listas de vozes não dizem o género: nomes conhecidos da Microsoft, Apple e Google (códigos «pt-pt-x-…»)
+const VZF = /-x-(jfb|sfs|afs|aua|auc|ena|enc|gba|gbc|gbg|iob|iog|sfg|tpc|tpf|eea|eec|eee|esc|sfb)-|\b(raquel|catarina|joana|h[ée]lia|fernanda|in[êe]s|francisca|luciana|maria|thalita|jenny|aria|ava|emma|michelle|ana|libby|sonia|samantha|karen|moira|tessa|serena|kate|martha|zira|hazel|susan|elvira|helena|laura|m[óo]nica|marisol|paulina|dalia|sabina|female)\b|^Google (português do Brasil|US English|español)/i;
+const VZM = /-x-(jmn|pmj|aub|aud|end|ene|gbb|gbd|iol|iom|rjs|tpd|eed|eef|esd|esf)-|\b(duarte|joaquim|cristiano|ant[óo]nio|daniel|felipe|donato|andrew|brian|christopher|eric|guy|roger|ryan|thomas|aaron|arthur|alex|oliver|david|mark|george|james|[áa]lvaro|jorge|juan|pablo|ra[úu]l|male)\b/i;
+const VZROBO = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|fred|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b/i;
+function vzPick(lng, g){ const b = lng.slice(0, 2).toLowerCase(), want = b === 'pt' ? 'pt-pt' : lng.toLowerCase(), sc = v => (v.lang.toLowerCase() === want ? 100 : 0) + (/natural|premium|enhanced|melhorad/i.test(v.name) ? 40 : 0) + (/online/i.test(v.name) ? 10 : 0) + (/^Google/.test(v.name) ? 5 : 0);
+  return vzVoices().filter(v => v.lang.slice(0, 2).toLowerCase() === b && !VZROBO.test(v.name) && (g === 'f' ? VZF.test(v.name) : g === 'm' ? !VZF.test(v.name) && VZM.test(v.name) : true)).sort((x, y) => sc(y) - sc(x))[0] || null; }
+const vzLang = () => { const bk = RD && RD.view.book, l = bk && bk.metadata && bk.metadata.language, s = String(Array.isArray(l) ? l[0] : l || '').trim(); return /^[a-z]{2}(-|$)/i.test(s) ? s : 'pt'; };
+const vzVoice = () => { const l = vzLang(), g = vzCfg().g; return vzPick(l, g) || vzPick(l, g === 'f' ? 'm' : 'f') || vzPick(l, ''); };
+// frases do texto, cada uma com o sítio onde está na página
+function vzCut(s, lng){ let out = []; if (window.Intl && Intl.Segmenter) out = [...new Intl.Segmenter(lng, {granularity:'sentence'}).segment(s)].map(x => x.segment); else out = s.match(/[^.!?…]+(?:[.!?…]+["»”’)\]]*\s*|$)|[.!?…]+\s*/g) || [];
+  const r = []; let hold = '';
+  for (let x of out) { x = hold + x; hold = ''; if (/(^|[\s(«"“])(Sr|Sra|Srta|Dr|Dra|D|Prof|Eng|Sto|Sta|St|Mr|Mrs|Ms)\.\s*$/.test(x)) { hold = x; continue; }
+    while (x.length > 230) { const h = x.slice(0, 230), c = Math.max(h.lastIndexOf(', '), h.lastIndexOf('; '), h.lastIndexOf(': '), h.lastIndexOf(' — ')), k = c > 60 ? c + 2 : h.lastIndexOf(' ') > 0 ? h.lastIndexOf(' ') + 1 : 230; r.push(x.slice(0, k)); x = x.slice(k); }
+    if (x) r.push(x); }
+  if (hold) r.push(hold); return r; }
+function vzRead(doc, lng){ const S = [], BL = 'p,li,h1,h2,h3,h4,h5,h6,blockquote,dd,dt,td,th,figcaption,pre,div,section,article,body', w = doc.createTreeWalker(doc.body, 4); let blk = null, ns = [], n;
+  const flush = () => { const full = ns.map(x => x.nodeValue).join(''); if (/[\p{L}\p{N}]/u.test(full)) { const at = o => { for (const x of ns) { if (o <= x.nodeValue.length) return [x, o]; o -= x.nodeValue.length; } const z = ns[ns.length - 1]; return [z, z.nodeValue.length]; }; let p = 0;
+      for (const c of vzCut(full, lng)) { const a = p + c.length - c.trimStart().length, z = p + c.trimEnd().length; p += c.length; if (!/[\p{L}\p{N}]/u.test(c)) continue; const r = doc.createRange(); r.setStart(...at(a + 1)); r.setStart(r.startContainer, r.startOffset - 1); r.setEnd(...at(z)); S.push({r, t:c.replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim()}); } } ns = []; };
+  while ((n = w.nextNode())) { const e = n.parentElement; if (!e || e.closest('script,style,rt,[hidden],[aria-hidden="true"]')) continue; const b = e.closest(BL); if (b !== blk) { flush(); blk = b; } ns.push(n); }
+  flush(); return S; }
+const vzCont = () => { try { return RD.view.renderer.getContents()[0] || null; } catch (e) { return null; } };
+// onde está a frase em relação à página visível: -1 antes, 0 à vista, 1 depois
+function vzWhere(s){ try { const R = RD.view.lastLocation.range; return R.comparePoint(s.r.startContainer, s.r.startOffset) === 1 ? 1 : R.comparePoint(s.r.endContainer, s.r.endOffset) === -1 ? -1 : 0; } catch (e) { return 0; } }
+function vzLoad(fromPage){ const c = vzCont(); if (!c || !c.doc || !c.doc.body) { VZ.S = []; VZ.i = 0; return; } VZ.doc = c.doc; VZ.S = vzRead(c.doc, vzLang()); VZ.i = 0;
+  if (fromPage) { const k = VZ.S.findIndex(s => { try { return RD.view.lastLocation.range.comparePoint(s.r.startContainer, s.r.startOffset) >= 0; } catch (e) { return true; } }); VZ.i = k < 0 ? VZ.S.length : k; } }
+function vzUnmark(){ try { vzCont().overlayer.remove(VZK); } catch (e) {} }
+function vzQuiet(){ VZ.n++; try { if (A) A.ttsStop(); else vzSS().cancel(); } catch (e) {} }
+function vzOut(text, voice, n){ VZ.t = Date.now(); VZ.go = false; const r = vzCfg().r;
+  if (A) { A.ttsSpeak(text, voice.name, r, String(n)); VZ.go = true; return; }
+  const u = VZ.u = new SpeechSynthesisUtterance(text); u.voice = voice.v; u.lang = voice.lang; u.rate = r; // guardar em VZ.u: o Chrome perde o «onend» de uma fala sem dono
+  u.onstart = () => { if (n === VZ.n) VZ.go = true; }; u.onend = () => vzEnd(n); u.onerror = () => vzFail(n); vzSS().speak(u); }
+window.__ldTts = (ev, n) => { if (ev === 'pause') { if (VZ.on && !VZ.paused) vzPause(); } else if (ev === 'done') vzEnd(+n); else vzFail(+n); };
+function vzEnd(n){ if (n !== VZ.n || !VZ.on || VZ.paused) return; VZ.i++; vzSay(); }
+function vzFail(n){ if (n !== VZ.n || !VZ.on || VZ.paused) return; vzPause(); toast('Não foi possível ler em voz alta. Experimente a outra voz.'); }
+function vzSay(){ if (!VZ.on || VZ.paused || !RD) return; const s = VZ.S[VZ.i], voice = vzVoice(); if (!voice) { vzStop(); vzSheet(); return; } if (!s) { vzNext(); return; }
+  const n = ++VZ.n; vzUnmark(); try { vzCont().overlayer.add(VZK, s.r, Foliate.Overlayer.highlight, {color:'#ffb347'}); } catch (e) {}
+  if (vzWhere(s)) { VZ.sc = Date.now(); RD.view.renderer.scrollToAnchor(s.r); }
+  vzOut(s.t, voice, n); }
+async function vzNext(){ const n = ++VZ.n, rd = RD; let k = (vzCont() || {}).index;
+  for (;;) { const ss = rd.view.book.sections; do k++; while (ss[k] && ss[k].linear === 'no'); if (!ss[k]) { vzStop(); toast('A leitura em voz alta chegou ao fim do livro.'); return; }
+    VZ.sc = Date.now(); await rd.view.renderer.goTo({index:k}); if (n !== VZ.n || RD !== rd || !VZ.on) return; const c = vzCont(); if (!c || c.index !== k) { vzPause(); return; } vzLoad(); if (VZ.S.length) break; }
+  VZ.sc = Date.now(); vzSay(); }
+// se a pessoa mudar de página ou de capítulo, a voz continua a partir daí
+function vzMoved(){ if (!VZ.on) return; clearTimeout(VZ.mt); if (Date.now() - (VZ.sc || 0) < 700) { VZ.mt = setTimeout(vzMoved, 750); return; } VZ.mt = setTimeout(() => { if (!VZ.on || !RD) return; const c = vzCont(), s = VZ.S[VZ.i], same = c && c.doc === VZ.doc; if (same && s && !vzWhere(s)) return; if (VZ.paused) { vzUnmark(); VZ.re = true; return; } const i = VZ.i; vzLoad(true); if (same && VZ.i === i) return; vzQuiet(); vzUnmark(); vzSay(); }, 450); }
+async function vzAwake(on){ try { if (on && !A && navigator.wakeLock) { const l = await navigator.wakeLock.request('screen'); if (VZ.on && !VZ.paused) VZ.wl = l; else l.release(); } else if (VZ.wl) { VZ.wl.release(); VZ.wl = null; } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && VZ.on && !VZ.paused) vzAwake(true); });
+function vzStart(){ if (!RD || !vzCan()) return; if (!vzVoice()) { vzSheet(); return; } vzQuiet(); VZ.on = true; VZ.paused = VZ.re = false; vzLoad(true); if (!VZ.S.length && RD.view.isFixedLayout) { vzStop(); toast('Este livro só tem imagens, não há texto para ler.'); return; }
+  $('#reader').classList.add('voz'); $('#reader').classList.remove('menu'); VZ.sc = Date.now(); vzBar(); vzAwake(true); vzSay();
+  // alguns browsers esquecem-se de avisar que a frase acabou, sobretudo depois de o ecrã apagar
+  clearInterval(VZ.wd); if (!A) VZ.wd = setInterval(() => { if (!VZ.on || VZ.paused || !VZ.u || document.hidden) return; const d = Date.now() - VZ.t; if (vzSS().speaking && VZ.go) { VZ.t = Date.now(); return; } if (VZ.go && d > 4e3) vzEnd(VZ.n); else if (!VZ.go && d > 12e3) vzFail(VZ.n); }, 1000); }
+function vzPause(){ if (!VZ.on) return; VZ.paused = true; vzQuiet(); vzAwake(false); vzBar(); }
+function vzResume(){ if (!VZ.on) return; VZ.paused = false; if (VZ.re) { VZ.re = false; vzLoad(true); } vzBar(); vzAwake(true); vzSay(); }
+function vzJump(d){ if (!VZ.on) return; vzQuiet(); if (VZ.re) { VZ.re = false; vzLoad(true); } else VZ.i = Math.max(0, VZ.i + d); if (VZ.paused) vzResume(); else vzSay(); }
+function vzStop(){ if (!VZ.on) return; VZ.on = VZ.paused = false; vzQuiet(); clearInterval(VZ.wd); clearTimeout(VZ.mt); vzUnmark(); VZ.S = []; VZ.doc = VZ.u = null; vzAwake(false); vzBar(); }
+function vzSet(k, x){ const c = vzCfg(); c[k] = x; localStorage.setItem('ld-voz', JSON.stringify(c)); if (VZ.on && !VZ.paused) { vzQuiet(); vzSay(); } vzSheet(); }
+function vzBar(){ const b = $('#rvoz'); if (!b) return; b.hidden = !VZ.on; $('#reader').classList.toggle('voz', VZ.on); if (!VZ.on) { b.innerHTML = ''; return; } const g = vzPick(vzLang(), vzCfg().g) ? vzCfg().g : '';
+  b.innerHTML = '<button data-act="rvj" data-v="-1" aria-label="Frase anterior">' + ic('antes') + '</button><button data-act="rvp" aria-label="' + (VZ.paused ? 'Continuar a ouvir' : 'Pausa') + '">' + ic(VZ.paused ? 'play' : 'pausa') + '</button><button data-act="rvj" data-v="1" aria-label="Frase seguinte">' + ic('depois') + '</button><button class="rvn" data-act="rvoz" aria-label="Mudar a voz e a velocidade"><span>' + (g === 'm' ? 'Voz masculina' : g === 'f' ? 'Voz feminina' : 'Voz') + '</span></button><button data-act="rvx" aria-label="Parar de ouvir">' + ic('x') + '</button>'; }
+function vzSheet(){ if (!RD) return; const c = vzCfg(), l = vzLang(), f = vzPick(l, 'f'), m = vzPick(l, 'm'), any = f || m || vzPick(l, ''), use = vzVoice();
+  if (!any && A && (VZ.tr = (VZ.tr || 0) + 1) < 8) setTimeout(() => { if ($('#sheet.on [data-act="rvi"]')) vzSheet(); }, 700); // o Android demora a acordar as vozes
+  if (VZ.on) vzBar();
+  const b = (g, v, t) => '<button class="btn ghost' + (v && use && v.name === use.name ? ' on" aria-pressed="true' : '') + '" data-act="rvg" data-v="' + g + '"' + (v ? '' : ' disabled') + '>' + t + (v ? (l.slice(0, 2) === 'pt' && v.lang.toLowerCase() !== 'pt-pt' ? '<small>português do Brasil</small>' : '') : '<small>não disponível aqui</small>') + '</button>';
+  openSheet('<h2>Ouvir o livro</h2>' + (any ? '<p class="sm dim" style="margin:4px 0 12px">A voz começa na página onde está e vira as páginas sozinha. Com fones ligados, o som sai nos fones.</p><div class="rrow rvg">' + b('f', f, 'Feminina') + b('m', m, 'Masculina') + '</div>' +
+    (f && m ? '' : '<p class="sm dim" style="margin-top:8px">As vozes são as que existem neste aparelho.</p>') +
+    '<div class="sm dim" style="margin:16px 0 8px">Velocidade</div><div class="rrow">' + [[.85, 'Lenta'], [1, 'Normal'], [1.2, 'Rápida'], [1.5, 'Máxima']].map(x => '<button class="btn ghost' + (x[0] === c.r ? ' on' : '') + '" data-act="rvr" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+    (VZ.on ? '' : '<button class="btn gold" style="width:100%;justify-content:center;margin-top:18px" data-act="rvgo">' + ic('headph') + 'Começar a ouvir</button>')
+    : '<p class="dim" style="margin:6px 0 14px">Este aparelho ainda não tem uma voz para a língua deste livro.</p>' + (A && A.ttsInstall ? '<button class="btn" style="width:100%;justify-content:center" data-act="rvi">Instalar vozes</button>' : ''))); }
+if (!A && vzSS()) vzSS().addEventListener?.('voiceschanged', () => { if (RD && $('#sheet.on [data-act="rvg"]')) vzSheet(); });
+Object.assign(EN, {'Ouvir o livro':'Listen to the book','A voz começa na página onde está e vira as páginas sozinha. Com fones ligados, o som sai nos fones.':'The voice starts on the page you are on and turns the pages by itself. With headphones connected, the sound plays through them.','Feminina':'Female','Masculina':'Male','português do Brasil':'Brazilian Portuguese','não disponível aqui':'not available here','As vozes são as que existem neste aparelho.':'The voices are the ones on this device.','Velocidade':'Speed','Lenta':'Slow','Rápida':'Fast','Máxima':'Fastest','Começar a ouvir':'Start listening','Este aparelho ainda não tem uma voz para a língua deste livro.':'This device does not have a voice for this book’s language yet.','Instalar vozes':'Install voices','Frase anterior':'Previous sentence','Frase seguinte':'Next sentence','Pausa':'Pause','Continuar a ouvir':'Keep listening','Mudar a voz e a velocidade':'Change voice and speed','Voz masculina':'Male voice','Voz feminina':'Female voice','Voz':'Voice','Parar de ouvir':'Stop listening','A leitura em voz alta chegou ao fim do livro.':'Reading aloud has reached the end of the book.','Este livro só tem imagens, não há texto para ler.':'This book only has images, there is no text to read.','Não foi possível ler em voz alta. Experimente a outra voz.':'Could not read aloud. Try the other voice.'});
+Object.assign(ES, {'Ouvir o livro':'Escuchar el libro','A voz começa na página onde está e vira as páginas sozinha. Com fones ligados, o som sai nos fones.':'La voz empieza en la página en la que estás y pasa las páginas sola. Con auriculares conectados, el sonido sale por ellos.','Feminina':'Femenina','Masculina':'Masculina','português do Brasil':'portugués de Brasil','não disponível aqui':'no disponible aquí','As vozes são as que existem neste aparelho.':'Las voces son las que hay en este dispositivo.','Velocidade':'Velocidad','Lenta':'Lenta','Rápida':'Rápida','Máxima':'Máxima','Começar a ouvir':'Empezar a escuchar','Este aparelho ainda não tem uma voz para a língua deste livro.':'Este dispositivo todavía no tiene una voz para el idioma de este libro.','Instalar vozes':'Instalar voces','Frase anterior':'Frase anterior','Frase seguinte':'Frase siguiente','Pausa':'Pausa','Continuar a ouvir':'Seguir escuchando','Mudar a voz e a velocidade':'Cambiar la voz y la velocidad','Voz masculina':'Voz masculina','Voz feminina':'Voz femenina','Voz':'Voz','Parar de ouvir':'Dejar de escuchar','A leitura em voz alta chegou ao fim do livro.':'La lectura en voz alta ha llegado al final del libro.','Este livro só tem imagens, não há texto para ler.':'Este libro solo tiene imágenes, no hay texto que leer.','Não foi possível ler em voz alta. Experimente a outra voz.':'No se ha podido leer en voz alta. Prueba la otra voz.'});
 function tr(t){ const L = lang(); if (L === 'pt' || !t) return t; const k = t.trim(); if (!k) return t; let v = (L === 'es' ? ES : EN)[k];
   if (v == null) for (const [r, f] of (L === 'es' ? ES_RX : EN_RX)) if (r.test(k)) { v = k.replace(r, f); break; }
   return v == null ? t : t.replace(k, v); }
@@ -3516,6 +3596,14 @@ document.addEventListener('click', async e => {
     case 'rclose': readerClose(); break;
     case 'rtoc': readerToc(); break;
     case 'raa': readerAa(); break;
+    case 'rvoz': vzSheet(); break;
+    case 'rvgo': closeSheet(); vzStart(); break;
+    case 'rvg': vzSet('g', v); break;
+    case 'rvr': vzSet('r', +v); break;
+    case 'rvp': if (VZ.paused) vzResume(); else vzPause(); break;
+    case 'rvj': vzJump(+v); break;
+    case 'rvx': vzStop(); break;
+    case 'rvi': try { A.ttsInstall(); } catch (e) {} break;
     case 'rtheme': rsetSave('t', v); readerAa(); break;
     case 'rfs': rsetSave('fs', Math.max(70, Math.min(200, rset().fs + (+v)))); readerAa(); break;
     case 'rlh': rsetSave('lh', +v); readerAa(); break;
