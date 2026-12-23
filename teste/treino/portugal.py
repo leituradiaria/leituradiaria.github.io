@@ -8,6 +8,12 @@ O,M='/kaggle/working/','/tmp/modelo'; os.makedirs(M,exist_ok=True); torch.set_nu
 B,P='ResembleAI/chatterbox','ResembleAI/Chatterbox-Multilingual-pt-pt'
 for r,f,n in ((B,'ve.pt','ve.pt'),(B,'Cangjie5_TC.json','Cangjie5_TC.json'),(P,'s3gen_v3.pt','s3gen.pt'),(P,'t3_pt_pt.safetensors','pt.safetensors'),(P,'grapheme_mtl_merged_expanded_v1.json','grapheme_mtl_merged_expanded_v1.json')):
     if not os.path.exists(f'{M}/{n}'): os.symlink(h(r,f),f'{M}/{n}')
+# o s3gen_v3 não traz estas duas tabelas fixas (o modelo calcula-as ao arrancar); qualquer outra falta continua a ser erro
+from chatterbox.models.s3gen import S3Gen
+antes=S3Gen.load_state_dict
+def carrega(self,d,strict=True):
+    r=antes(self,d,strict=False); assert set(r.missing_keys)<={'tokenizer._mel_filters','tokenizer.window'} and not r.unexpected_keys,r; return r
+S3Gen.load_state_dict=carrega
 m=ChatterboxMultilingualTTS.from_local(M,'cpu',t3_model='pt.safetensors'); print('modelo pronto',flush=True)
 wh=pipeline('automatic-speech-recognition','openai/whisper-small',device='cpu')
 T='Naquela manhã, a Helena abriu a janela e sentiu o cheiro do mar. O bilhete ainda estava em cima da mesa, dobrado ao meio. Leu tudo outra vez, muito devagar, e guardou-o no bolso. Depois pegou no casaco, fechou a porta e foi atrás dele.'
