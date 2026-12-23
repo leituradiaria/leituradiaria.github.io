@@ -23,6 +23,8 @@ q/bin/python -c "import torch,transformers; from qwen_tts import Qwen3TTSModel; 
 p/bin/python -c "import torch,lightning; assert torch.cuda.is_available(); print('piper', torch.__version__, torch.ones(2).cuda().sum().item())"
 (cd piper1-gpl; ../p/bin/python -m piper_tts.train.export_onnx --checkpoint /content/base.ckpt --output-file /tmp/prova.onnx >/tmp/prova.log 2>&1 || { tail -30 /tmp/prova.log; exit 1; }); ls -la /tmp/prova.onnx
 echo "== 2 frases"
+# frases de uma corrida anterior, juntas como entrada do bloco de notas
+A=$(find /kaggle/input -name pronto 2>/dev/null | head -1 || true); if [ -n "$A" ]; then cp -r "${A%/*}"/. $D/; rm -f $D/*.log $D/voz.onnx.json; echo "reaproveitadas de $A"; fi
 if [ ! -f $D/pronto ]; then
   CUDA_VISIBLE_DEVICES=0 q/bin/python gera.py $D 1200 mulher >$D/mulher.log 2>&1 & a=$!
   CUDA_VISIBLE_DEVICES=1 q/bin/python gera.py $D 1200 homem >$D/homem.log 2>&1 & b=$!
@@ -36,10 +38,10 @@ export CUDA_VISIBLE_DEVICES=0
 p/bin/python guarda.py vigia $D >$D/guarda.log 2>&1 & v=$!
 cd piper1-gpl
 ../p/bin/python -m piper_tts.train fit --data.voice_name leitura --data.csv_path $D/metadata.csv --data.audio_dir $D/wav --data.phoneme_type text --data.espeak_voice pt-br --data.cache_dir /content/cache --data.config_path $D/voz.onnx.json --data.batch_size 24 --data.num_workers 2 --data.validation_split 0.03 --data.length_bucketing true --model.sample_rate 22050 --model.num_speakers 2 --model.mos_metric none --model.warmstart_ckpt /content/base.ckpt --trainer.max_epochs ${EPOCAS:-200} --trainer.precision 16-mixed --trainer.check_val_every_n_epoch 5 --trainer.enable_progress_bar false --trainer.default_root_dir /content/treino >$D/treino.log 2>&1 & t=$!
-while kill -0 $t 2>/dev/null; do sleep 300; f=$(ls -t /content/treino/lightning_logs/version_*/checkpoints/epoch*.ckpt 2>/dev/null | head -1); date +%H:%M; echo "${f##*/}"; done
+while kill -0 $t 2>/dev/null; do sleep 300; date +%H:%M; ls -t /content/treino/lightning_logs/version_*/checkpoints/ 2>/dev/null | head -2 || true; done
 wait $t || { tail -40 $D/treino.log; exit 1; }
 kill $v || true
 echo "== 4 exportar"
-../p/bin/python -m piper_tts.train.export_onnx --checkpoint "$(ls -t /content/treino/lightning_logs/version_*/checkpoints/last.ckpt | head -1)" --output-file $D/voz.onnx
+../p/bin/python -m piper_tts.train.export_onnx --checkpoint "$(ls -t /content/treino/lightning_logs/version_*/checkpoints/last*.ckpt | head -1)" --output-file $D/voz.onnx
 cd $D && tar czf /kaggle/working/wav.tgz wav metadata.csv && rm -rf wav __pycache__   # um só ficheiro: os 1200 wav soltos atrapalham a página
 ls -la $D /kaggle/working; echo "== ACABOU"
