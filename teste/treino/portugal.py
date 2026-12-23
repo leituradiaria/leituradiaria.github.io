@@ -18,8 +18,8 @@ m=ChatterboxMultilingualTTS.from_local(M,'cpu',t3_model='pt.safetensors'); print
 wh=pipeline('automatic-speech-recognition','openai/whisper-small',device='cpu')
 T='Naquela manhã, a Helena abriu a janela e sentiu o cheiro do mar. O bilhete ainda estava em cima da mesa, dobrado ao meio. Leu tudo outra vez, muito devagar, e guardou-o no bolso. Depois pegou no casaco, fechou a porta e foi atrás dele.'
 n=lambda s:re.sub(r'[^a-z ]','',''.join(c for c in unicodedata.normalize('NFD',s.lower().replace('-',' ')) if not unicodedata.combining(c))).split()
-for ref in ('cl-q-f','cl-q-m','pt-f','pt-m'):
-    urllib.request.urlretrieve(f'https://leituradiaria.github.io/teste/vozes/{ref}.mp3',f'/tmp/{ref}.mp3')
+for ref in sys.argv[1:] or ('cl-q-f','cl-q-m','pt-f','pt-m'):
+    if not os.path.exists(f'/tmp/{ref}.mp3'): urllib.request.urlretrieve(f'https://leituradiaria.github.io/teste/vozes/{ref}.mp3',f'/tmp/{ref}.mp3')
     for nome,ex,cfg in (('normal',.5,.5),('calma',.35,.3)):
         best=(0,None)
         for s in (1,2,3):
