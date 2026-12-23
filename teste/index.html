@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="154">
+<meta name="ld-web" content="155">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -1571,13 +1571,13 @@ async function epubImport(buf, name, sample){ // o WhatsApp e outros guardam liv
   try { await epubPut(b.id, buf); localStorage.setItem('ld-epub-ext:' + b.id, ext); } catch (e) { toast('Não há espaço neste telemóvel para guardar o livro.'); return; }
   const cur = entry(ME.id, b.id); if (!sample && (!cur || cur.status === 'quero')) setShelf(b.id, 'lendo');
   FRESH.set(b.id, Date.now()); if (sample !== 'quiet') readerOpen(b.id); return b.id; }
-/* Só no site e na app de teste: põe 4 livros em «Continuar a ler», uma vez (ficam só neste aparelho, não vão para a estante nem para os amigos) */
+/* Só no site e na app de teste: põe 5 livros (o último do Brasil) em «Continuar a ler», uma vez (ficam só neste aparelho, não vão para a estante nem para os amigos) */
 const TESTE = /\/teste\//.test(location.pathname) || !!document.querySelector('meta[name="ld-teste"]');
-async function loadAmostras(){ while (!(typeof ME !== 'undefined' && ME && ME.id && D && D.books)) await new Promise(r => setTimeout(r, 700)); let n = 0;
-  for (let i = 1; i <= 4; i++) { try { const r = await fetch('https://leituradiaria.github.io/teste/amostras/t' + i + '.epub?v=2'); if (!r.ok) continue; const id = await epubImport(await r.arrayBuffer(), 't' + i + '.epub', 'quiet'); if (!id) continue;
+async function loadAmostras(){ while (!(typeof ME !== 'undefined' && ME && ME.id && D && D.books)) await new Promise(r => setTimeout(r, 700)); let n = 0; const de = localStorage.getItem('ld-amostras') === '2' ? 5 : 1; // quem já tem os 4 primeiros só recebe o do Brasil
+  for (let i = de; i <= 5; i++) { try { const r = await fetch('https://leituradiaria.github.io/teste/amostras/t' + i + '.epub?v=2'); if (!r.ok) continue; const id = await epubImport(await r.arrayBuffer(), 't' + i + '.epub', 'quiet'); if (!id) continue;
     localStorage.removeItem('ld-epub-cfi:' + id); localStorage.setItem('ld-epub-st:' + id, JSON.stringify({pct:0, at:Date.now() - i * 1e3})); n++; } catch (e) {} }
-  if (n === 4) localStorage.setItem('ld-amostras', '2'); if (n) { if (!RD) render(); toast(n + ' livros de teste em «Continuar a ler», na Estante.'); } }
-if (TESTE && localStorage.getItem('ld-amostras') !== '2') setTimeout(loadAmostras, 1500);
+  if (n === 6 - de) localStorage.setItem('ld-amostras', '3'); if (n) { if (!RD) render(); toast(n + (n > 1 ? ' livros' : ' livro') + ' de teste em «Continuar a ler», na Estante.'); } }
+if (TESTE && localStorage.getItem('ld-amostras') !== '3') setTimeout(loadAmostras, 1500);
 /* App Android antiga (antes da 9.7): pede para instalar a versão nova; «Mais tarde» volta a perguntar daqui a 3 dias */
 const APK_URL = 'https://github.com/leituradiaria/leituradiaria.github.io/releases/latest/download/LeituraDiaria.apk';
 function apkOld(){ try { return !!A && !(A.nativeVersion && A.nativeVersion() >= 97); } catch (e) { return !!A; } }
