@@ -16,7 +16,12 @@ if [ ! -f p/ok ]; then
   (cd piper1-gpl; ../p/bin/python -m piper_tts.train fit --help >/dev/null); touch p/ok
 fi
 [ -f base.ckpt ] || { wget -qO base.part 'https://huggingface.co/datasets/rhasspy/piper-checkpoints/resolve/main/pt/pt_BR/faber/medium/epoch%3D1999-step%3D92000.ckpt' && mv base.part base.ckpt; }
-[ -d q ] || { uv venv -q --system-site-packages q && uv pip install -q --python q/bin/python qwen-tts; }
+# ambiente isolado: o torchvision do Kaggle não bate com o torch que o qwen-tts traz
+[ -f q/ok ] || { rm -rf q; uv venv -q --python 3.12 q && uv pip install -q --python q/bin/python --torch-backend=auto torch torchaudio qwen-tts && touch q/ok; }
+echo "== provas rápidas, antes das horas de trabalho"
+q/bin/python -c "import torch,transformers; from qwen_tts import Qwen3TTSModel; from transformers import pipeline; assert torch.cuda.is_available(); print('qwen', torch.__version__, transformers.__version__, torch.ones(2).cuda().sum().item())"
+p/bin/python -c "import torch,lightning; assert torch.cuda.is_available(); print('piper', torch.__version__, torch.ones(2).cuda().sum().item())"
+(cd piper1-gpl; ../p/bin/python -m piper_tts.train.export_onnx --checkpoint /content/base.ckpt --output-file /tmp/prova.onnx >/tmp/prova.log 2>&1 || { tail -30 /tmp/prova.log; exit 1; }); ls -la /tmp/prova.onnx
 echo "== 2 frases"
 if [ ! -f $D/pronto ]; then
   CUDA_VISIBLE_DEVICES=0 q/bin/python gera.py $D 1200 mulher >$D/mulher.log 2>&1 & a=$!
