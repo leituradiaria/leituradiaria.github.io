@@ -10,6 +10,7 @@ R='Naquela manhã, Helena abriu a janela e sentiu o cheiro do mar. O bilhete ain
 m=Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-0.6B-Base',device_map='cuda:0',dtype=torch.float16 if not torch.cuda.is_bf16_supported() else torch.bfloat16)
 wh=pipeline('automatic-speech-recognition','openai/whisper-small',device=0,dtype=torch.float16); P={}
 for v,f in (('mulher','cl-q-f'),('homem','cl-q-m')):
+    if v not in (sys.argv[3:] or ('mulher','homem')): continue   # uma placa por voz
     urllib.request.urlretrieve(f'{B}vozes/{f}.mp3',f'/tmp/{f}.mp3'); P[v]=m.create_voice_clone_prompt(ref_audio=f'/tmp/{f}.mp3',ref_text=R)
 n=lambda s:re.sub(r'[^a-z ]','',''.join(c for c in unicodedata.normalize('NFD',s.lower()) if not unicodedata.combining(c)))
 def igual(x,r,s):
