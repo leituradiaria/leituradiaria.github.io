@@ -2,18 +2,18 @@
 import librosa,os,re,sys,time,unicodedata,torch,soundfile as sf,urllib.request
 from difflib import SequenceMatcher
 from qwen_tts import Qwen3TTSModel
-from faster_whisper import WhisperModel
+from transformers import pipeline
 D,N=sys.argv[1],int(sys.argv[2]); W=D+'/wav'; os.makedirs(W,exist_ok=True)
 B='https://leituradiaria.github.io/teste/'
 S=open(D+'/frases.txt',encoding='utf8').read().split('\n')[:N]
 R='Naquela manhã, Helena abriu a janela e sentiu o cheiro do mar. O bilhete ainda estava sobre a mesa, dobrado ao meio. Ela leu tudo outra vez, bem devagar, e guardou no bolso. Então pegou o casaco, fechou a porta e foi atrás dele.'
 m=Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-0.6B-Base',device_map='cuda:0',dtype=torch.float16 if not torch.cuda.is_bf16_supported() else torch.bfloat16)
-wh=WhisperModel('small',device='cuda',compute_type='int8_float16'); P={}
+wh=pipeline('automatic-speech-recognition','openai/whisper-small',device=0,dtype=torch.float16); P={}
 for v,f in (('mulher','cl-q-f'),('homem','cl-q-m')):
     urllib.request.urlretrieve(f'{B}vozes/{f}.mp3',f'/tmp/{f}.mp3'); P[v]=m.create_voice_clone_prompt(ref_audio=f'/tmp/{f}.mp3',ref_text=R)
 n=lambda s:re.sub(r'[^a-z ]','',''.join(c for c in unicodedata.normalize('NFD',s.lower()) if not unicodedata.combining(c)))
 def igual(x,r,s):
-    g,_=wh.transcribe(librosa.resample(x.astype('float32'),orig_sr=r,target_sr=16000),language='pt',beam_size=2); return SequenceMatcher(None,n(' '.join(x.text for x in g)).split(),n(s).split(),autojunk=False).ratio()
+    g=wh({'raw':librosa.resample(x.astype('float32'),orig_sr=r,target_sr=16000),'sampling_rate':16000},generate_kwargs={'language':'pt','task':'transcribe'})['text']; return SequenceMatcher(None,n(g).split(),n(s).split(),autojunk=False).ratio()
 J=[(i,'mulher' if i%2==0 else 'homem') for i in range(len(S))]
 for volta in (1,2):
     for v in P:
