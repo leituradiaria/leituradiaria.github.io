@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Vozes do telemóvel</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px 18px;background:#faf7f2;color:#2b2521}h2{margin:28px 0 6px}h3{font-size:16px;margin:16px 0 4px}button{font:inherit;display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border:1px solid #d9cfc2;border-radius:12px;background:#fff;color:inherit;min-height:48px}button.app{background:#7a4a2b;border-color:#7a4a2b;color:#fff}button.on{outline:3px solid #c98a4b}</style>
+<h1>Vozes do telemóvel</h1>
+<p>Toca numa voz para a ouvir. As castanhas são as que a app usa hoje nos livros em inglês e espanhol. Não descarrega nada.</p>
+<p id="e" role="status">A procurar as vozes…</p><div id="a"></div>
+<script>
+const vzVoices=()=>speechSynthesis.getVoices().map(v=>({name:v.name,lang:v.lang.replace('_','-'),v}));
+const VZF = /-x-(jfb|sfs|afs|aua|auc|ena|enc|gba|gbc|gbg|iob|iog|sfg|tpc|tpf|eea|eec|eee|esc|sfb)-|\b(raquel|catarina|joana|h[ée]lia|fernanda|in[êe]s|francisca|luciana|maria|thalita|jenny|aria|ava|emma|michelle|ana|libby|sonia|samantha|karen|moira|tessa|serena|kate|martha|zira|hazel|susan|elvira|helena|laura|m[óo]nica|marisol|paulina|dalia|sabina|female)\b|^Google (português do Brasil|US English|español)/i;
+const VZM = /-x-(jmn|pmj|aub|aud|end|ene|gbb|gbd|iol|iom|rjs|tpd|eed|eef|esd|esf)-|\b(duarte|joaquim|cristiano|ant[óo]nio|daniel|felipe|donato|andrew|brian|christopher|eric|guy|roger|ryan|thomas|aaron|arthur|alex|oliver|david|mark|george|james|[áa]lvaro|jorge|juan|pablo|ra[úu]l|male)\b/i;
+const VZROBO = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|fred|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b/i;
+function vzPick(lng, g){ const b = lng.slice(0, 2).toLowerCase(), want = {pt:'pt-pt', en:'en-us', es:'es-es'}[lng] || lng.toLowerCase(), sc = v => (v.lang.toLowerCase() === want ? 100 : 0) + (/natural|premium|enhanced|melhorad/i.test(v.name) ? 40 : 0) + (/online/i.test(v.name) ? 10 : 0) + (/^Google/.test(v.name) ? 5 : 0);
+  return vzVoices().filter(v => v.lang.slice(0, 2).toLowerCase() === b && !VZROBO.test(v.name) && (g === 'f' ? VZF.test(v.name) : g === 'm' ? !VZF.test(v.name) && VZM.test(v.name) : true)).sort((x, y) => sc(y) - sc(x))[0] || null; }
+const TX={en:'That morning, the village woke up wrapped in a soft mist coming down from the hills. Clara opened the window and listened. Who had knocked at the door last night?',es:'Aquella mañana, el pueblo despertó envuelto en una niebla suave que bajaba de la montaña. Clara abrió la ventana y escuchó. ¿Quién había llamado a la puerta anoche?'};
+const $=i=>document.getElementById(i);let u;
+function fala(b,x,l){speechSynthesis.cancel();document.querySelectorAll('.on').forEach(o=>o.classList.remove('on'));b.classList.add('on');u=new SpeechSynthesisUtterance(TX[l]);u.voice=x.v;u.lang=x.lang;u.onend=()=>b.classList.remove('on');u.onerror=e=>{b.classList.remove('on');if(!/interrupted|canceled/.test(e.error))$('e').textContent='Esta voz não tocou ('+e.error+').'};speechSynthesis.speak(u)}
+let ant='';
+function lista(){const V=vzVoices(),k=V.map(x=>x.name+x.lang).join();if(!V.length||k===ant)return;ant=k;$('e').textContent='';const a=$('a');a.textContent='';
+ const el=(t,x)=>{const n=document.createElement(t);n.textContent=x;a.append(n);return n},bt=(x,l,t,c)=>{const b=el('button',t);b.className=c;b.onclick=()=>fala(b,x,l)};
+ for(const[l,n]of[['en','Inglês'],['es','Espanhol']]){el('h2',n);const f=vzPick(l,'f'),m=vzPick(l,'m'),q=vzPick(l,'');
+  if(!q){el('p','Este telemóvel não tem voz nesta língua.');continue}
+  if(f)bt(f,l,'Mulher na app: '+f.name,'app');if(m)bt(m,l,'Homem na app: '+m.name,'app');if(!f&&!m)bt(q,l,'Voz na app: '+q.name,'app');
+  const r=V.filter(x=>x.lang.slice(0,2).toLowerCase()===l&&!VZROBO.test(x.name)&&(!f||x.v!==f.v)&&(!m||x.v!==m.v));if(r.length)el('h3','Outras vozes');r.forEach(x=>bt(x,l,x.name+' ('+x.lang+')',''))}}
+if(window.speechSynthesis){speechSynthesis.onvoiceschanged=lista;lista();[300,1000,3000].forEach(t=>setTimeout(lista,t));setTimeout(()=>{if(!ant)$('e').textContent='Este navegador não mostrou vozes. Experimenta no Safari.'},3500)}else $('e').textContent='Este navegador não tem vozes. Experimenta no Safari.';
+</script></html>
