@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="157">
+<meta name="ld-web" content="158">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -435,7 +435,7 @@ nav.tabs a[aria-current=page]{color:var(--ink);background:var(--surface-2)}
 :root[data-look="3d"] .chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
 :root[data-look="3d"] .medal{box-shadow:0 0 0 2px rgba(232,180,92,.5),0 8px 18px -6px rgba(0,0,0,.8)}
 /* barra de navegação e folhas em vidro */
-:root[data-look="3d"] nav.tabs{background:rgba(30,21,12,.66);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 20px 40px -12px rgba(0,0,0,.9)}
+:root[data-look="3d"] nav.tabs{background:rgba(30,21,12,.92);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 20px 40px -12px rgba(0,0,0,.9)}
 :root[data-look="3d"] nav.tabs a[aria-current=page]{color:#2a1606;background:linear-gradient(180deg,var(--g1),var(--g2));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 18px rgba(var(--grgb),.45)}
 :root[data-look="3d"] .sheet{background:rgba(26,18,10,1);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid rgba(255,255,255,.14);box-shadow:0 -20px 60px -10px rgba(0,0,0,.8)}
 :root[data-look="3d"] .scrim{background:rgba(10,6,2,.62)}
@@ -3461,7 +3461,7 @@ EN['Entrar num clube é grátis. Criar um clube faz parte do Plus.'] = 'Joining 
 Object.assign(I, {play:'<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', pausa:'<path d="M8 5v14M16 5v14" stroke-width="3"/>', antes:'<path d="M18 5l-9 7 9 7zM6 5v14"/>', depois:'<path d="M6 5l9 7-9 7zM18 5v14"/>'});
 const VZ = {on:false, paused:false, n:0, i:0, S:[]}, VZK = 'foliate-search:voz'; // com este prefixo o motor ignora os toques na frase marcada
 const vzSS = () => window.speechSynthesis;
-const vzCan = () => A ? !!A.ttsSpeak : !!(vzSS() && window.SpeechSynthesisUtterance) || !!(window.Worker && window.WebAssembly);
+const vzCan = () => !TESTE ? false /* só no teste até as vozes do Brasil estarem aprovadas */ : A ? !!A.ttsSpeak : !!(vzSS() && window.SpeechSynthesisUtterance) || !!(window.Worker && window.WebAssembly);
 // sem escolha feita, o português é o do país onde o telemóvel está
 const vzPais = () => { let z = ''; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {} return /^(America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Maceio|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Eirunepe|Araguaina|Santarem|Noronha)|Brazil\/.*)$/.test(z) || navigator.language === 'pt-BR' ? 'br' : 'pt'; };
 const vzCfg = () => { const d = {g:'f', r:1, pt:vzPais()}; try { return Object.assign(d, JSON.parse(localStorage.getItem('ld-voz') || '{}')); } catch (e) { return d; } };
