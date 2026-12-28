@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="174">
+<meta name="ld-web" content="175">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -3634,7 +3634,7 @@ const vzCont = () => { try { return RD.view.renderer.getContents()[0] || null; }
 // onde está a frase em relação à página visível: -1 antes, 0 à vista, 1 depois
 function vzWhere(s){ try { const R = RD.view.lastLocation.range; return R.comparePoint(s.r.startContainer, s.r.startOffset) === 1 ? 1 : R.comparePoint(s.r.endContainer, s.r.endOffset) === -1 ? -1 : 0; } catch (e) { return 0; } }
 function vzLoad(fromPage){ const c = vzCont(); if (!c || !c.doc || !c.doc.body) { VZ.S = []; VZ.i = 0; return; } VZ.doc = c.doc; VZ.S = vzRead(c.doc, vzLang()); VZ.i = 0;
-  if (fromPage) { const k = VZ.S.findIndex(s => { try { return RD.view.lastLocation.range.comparePoint(s.r.startContainer, s.r.startOffset) >= 0; } catch (e) { return true; } }); VZ.i = k < 0 ? VZ.S.length : k; } }
+  if (fromPage) { const k = VZ.S.findIndex(s => { try { return s.r.compareBoundaryPoints(Range.START_TO_END, RD.view.lastLocation.range) > 0; } catch (e) { return true; } }); /* conta a frase que vem a meio da página anterior: sem ela, o topo da página ficava por ler */ VZ.i = k < 0 ? VZ.S.length : k; } }
 function vzUnmark(){ try { vzCont().overlayer.remove(VZK); } catch (e) {} }
 function vzQuiet(){ VZ.n++; nvQuiet(); try { if (A) A.ttsStop(); else vzSS().cancel(); } catch (e) {} }
 function vzOut(text, voice, n){ VZ.t = Date.now(); VZ.go = false; if (voice.neu) { nvSay(text, voice, n); return; } const r = vzCfg().r;
@@ -3685,7 +3685,7 @@ Object.assign(EN, {'Ouvir o livro':'Listen to the book','A voz começa na págin
 Object.assign(ES, {'Ouvir o livro':'Escuchar el libro','A voz começa na página onde está e vira as páginas sozinha. Com fones ligados, o som sai nos fones.':'La voz empieza en la página en la que estás y pasa las páginas sola. Con auriculares conectados, el sonido sale por ellos.','Feminina':'Femenina','Masculina':'Masculina','português do Brasil':'portugués de Brasil','não disponível aqui':'no disponible aquí','As vozes são as que existem neste aparelho.':'Las voces son las que hay en este dispositivo.','Velocidade':'Velocidad','Lenta':'Lenta','Rápida':'Rápida','Máxima':'Máxima','Começar a ouvir':'Empezar a escuchar','Este aparelho ainda não tem uma voz para a língua deste livro.':'Este dispositivo todavía no tiene una voz para el idioma de este libro.','Instalar vozes':'Instalar voces','Frase anterior':'Frase anterior','Frase seguinte':'Frase siguiente','Pausa':'Pausa','Continuar a ouvir':'Seguir escuchando','Mudar a voz e a velocidade':'Cambiar la voz y la velocidad','Voz masculina':'Voz masculina','Voz feminina':'Voz femenina','Voz':'Voz','Parar de ouvir':'Dejar de escuchar','A leitura em voz alta chegou ao fim do livro.':'La lectura en voz alta ha llegado al final del libro.','Este livro só tem imagens, não há texto para ler.':'Este libro solo tiene imágenes, no hay texto que leer.','Não foi possível ler em voz alta. Experimente a outra voz.':'No se ha podido leer en voz alta. Prueba la otra voz.'});
 /* Vozes próprias (português do Brasil e de Portugal): modelo pequeno que corre no aparelho, num worker. O texto do livro nunca sai daqui.
    Os números e as abreviaturas têm de ir por extenso. O modelo do Brasil lê letras (a conversão de vozes-treino/letras.py); o de Portugal lê os fonemas de pt.js. */
-function nvTexto(s, pt){
+function nvTexto(s, pt, homem){
   const U = ('zero um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze ' + (pt ? 'dezasseis dezassete dezoito dezanove' : 'dezesseis dezessete dezoito dezenove')).split(' '), T = ',,vinte,trinta,quarenta,cinquenta,sessenta,setenta,oitenta,noventa'.split(','), C = ',cento,duzentos,trezentos,quatrocentos,quinhentos,seiscentos,setecentos,oitocentos,novecentos'.split(',');
   const O1 = ',primeiro,segundo,terceiro,quarto,quinto,sexto,sétimo,oitavo,nono'.split(','), O2 = ',décimo,vigésimo,trigésimo,quadragésimo,quinquagésimo,sexagésimo,septuagésimo,octogésimo,nonagésimo'.split(',');
   const M = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
@@ -3719,12 +3719,16 @@ function nvTexto(s, pt){
     .replace(/^(m[áa]x[iíi]m|pr[óo]x[iíi]m|aprox[iíi]m|aux[iíi]l|sintax|troux)/, m => m.replace('x', 'ss'))
     .replace(/^(.*)(t[áa]x[iíi]|f[ií]x|sex|t[óo]x[iíi]|n[ée]x|flex|plex|ox[iíi]g|ox[iíi]d|ax[iíi]|lex[iíi]|max[iíi]l|parox|ortodox|h[ée]tero(?=x)|cr[uú]cifix|refl[ue]x|inf?lux|anex|conex|convex|prolix|látex|tórax|clímax|fênix|ônix)/, m => /^(fax[iíi]|me?x[iíi]c|lix|peix|deix|baix|caix)/.test(m) ? m : m.replace(/x(?!.*x)/, 'cs'))
     .replace(/x$/, 'cs').replace(/x/g, 'ch'));
+  // sem acento escrito, -ia/-io/-i/-u no fim são sempre fortes (escondia, caju): a acentuação diz à voz para não as engolir
+  s = s.replace(/\p{L}{3,}/gu, p => /[áéíóúâêôãõ]/i.test(p) ? p : p.replace(/([^aeiouqg])([iu])(?=(?:[ao]?s?)$)/i, '$1$2\u0301'));
+  // a voz do homem come o r antes de consoante (larva, orla); escrito a dobrar já o diz. A da mulher piora com isto
+  if (homem) s = s.replace(/r(?=[bcdfgjlmnpqstvzç])/gi, 'rr').replace(/pinguim/gi, 'pingoim').replace(/pinguins/gi, 'pingoins');
   // daqui para baixo é letras.py: agudo = ˈ, circunflexo = ˌ, til fica, o resto cai
   let o = ''; for (const c of s.toLowerCase().replace(/ç/g, 's').replace(/[–—]/g, '-').replace(/…/g, '...').normalize('NFD')) o += c === '\u0301' ? 'ˈ' : c === '\u0302' ? 'ˌ' : c === '\u0303' || " !',-.:;?".includes(c) || (c >= 'a' && c <= 'z') ? c : /\s/.test(c) ? ' ' : '';
   return o.replace(/\s+/g, ' ').replace(/ (?=[,.;:?!])/g, '').replace(/,(?:\s*,)+/g, ',').replace(/,(?=[.;:?!])/g, '').trim(); }
 function nvWorker(){ let ses, cfg, q = [], busy = false;
-  const say = async m => { const map = cfg.phoneme_id_map, ids = [...map['^'], ...map['_']]; for (const c of nvTexto(m.text, !!self.PronunciaPT)) if (map[c]) ids.push(...map[c], ...map['_']); ids.push(...map['$']);
-    const I = cfg.inference, f = {input:new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]), input_lengths:new ort.Tensor('int64', BigInt64Array.of(BigInt(ids.length)), [1]), scales:new ort.Tensor('float32', Float32Array.of(I.noise_scale, I.length_scale / m.r, I.noise_w), [3])};
+  const say = async m => { const map = cfg.phoneme_id_map, ids = [...map['^'], ...map['_']]; for (const c of nvTexto(m.text, !!self.PronunciaPT, m.g === 'm')) if (map[c]) ids.push(...map[c], ...map['_']); ids.push(...map['$']);
+    const br = !self.PronunciaPT && m.g === 'm', I = br ? {noise_scale:.333, length_scale:1, noise_w:.4} : cfg.inference, f = {input:new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]), input_lengths:new ort.Tensor('int64', BigInt64Array.of(BigInt(ids.length)), [1]), scales:new ort.Tensor('float32', Float32Array.of(I.noise_scale, I.length_scale / m.r, I.noise_w), [3])};
     if (cfg.speaker_id_map) f.sid = new ort.Tensor('int64', BigInt64Array.of(BigInt(cfg.speaker_id_map[m.g === 'm' ? 'homem' : 'mulher'])), [1]); // as do Brasil são um ficheiro por voz, sem sid
     const x = (await ses.run(f))[ses.outputNames[0]].data, sr = cfg.audio.sample_rate, fim = /[.?!…:]["»”’)\]]*$/.test(m.text) ? .35 : .12, N = x.length + Math.round(sr * fim / m.r), b = new ArrayBuffer(44 + N * 2), d = new DataView(b), t = (p, s) => { for (let i = 0; i < 4; i++) d.setUint8(p + i, s.charCodeAt(i)); };
     t(0, 'RIFF'); d.setUint32(4, 36 + N * 2, true); t(8, 'WAVE'); t(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); t(36, 'data'); d.setUint32(40, N * 2, true);
