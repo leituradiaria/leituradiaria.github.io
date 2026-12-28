@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="175">
+<meta name="ld-web" content="176">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -3711,7 +3711,7 @@ function nvTexto(s, pt, homem){
   s = s.replace(/&/g, ' e ').replace(/\+/g, ' mais ').replace(/=/g, ' igual a ').replace(/@/g, ' arroba ').replace(/\//g, ' ');
   if (pt) return self.PronunciaPT.fonemas(s.trim()).normalize('NFD').replace(/…/g, '...').replace(/ (?=[,.;:?!])/g, '');
   // as vozes do Brasil nunca viram k, w, y nem ñ no treino: passam para letras que conhecem, como se dizem em português
-  const KN = {shakespeare:'chêiquispir', washington:'uóchinton', york:'iórque', new:'niu', kate:'quêit', mary:'méri', harry:'rérri', henry:'rênri', whisky:'uísqui', kelly:'quéli', mike:'máique', walter:'válter', show:'chôu', shows:'chôus', kombi:'cômbi', wi:'uai', web:'uéb', okay:'oquêi', ok:'oquêi'};
+  const KN = {shakespeare:'chêiquispir', washington:'uóchinton', york:'iórque', new:'niu', kate:'quêit', mary:'méri', harry:'rérri', henry:'rênri', whisky:'uísqui', kelly:'quéli', mike:'máique', walter:'válter', show:'chôu', shows:'chôus', kombi:'cômbi', wi:'uai', web:'uéb', okay:'oquêi', ok:'oquêi', site:'sáiti', sites:'sáitis', peso:'pêzo', pesos:'pêzos'};
   s = s.replace(/\p{L}+/gu, p => { const w = p.toLowerCase(); return Object.hasOwn(KN, w) && (w !== 'new' || /new york/i.test(s)) ? KN[w] : !/[kwyñ]/.test(w) ? p : w.replace(/ñ/g, 'nh').replace(/sh/g, 'ch').replace(/th/g, 't').replace(/c?k+(?=[eiyéêí])/g, 'qu').replace(/c?k+/g, 'c').replace(/^w(?=a[gln])/, 'v').replace(/w/g, 'u').replace(/y/g, 'i'); });
   // o x tem quatro sons e o modelo engana-se: escreve-se já o som certo (z, s, cs ou ch)
   s = s.replace(/\p{L}*x\p{L}*/giu, p => p.toLowerCase()
@@ -3722,7 +3722,7 @@ function nvTexto(s, pt, homem){
   // sem acento escrito, -ia/-io/-i/-u no fim são sempre fortes (escondia, caju): a acentuação diz à voz para não as engolir
   s = s.replace(/\p{L}{3,}/gu, p => /[áéíóúâêôãõ]/i.test(p) ? p : p.replace(/([^aeiouqg])([iu])(?=(?:[ao]?s?)$)/i, '$1$2\u0301'));
   // a voz do homem come o r antes de consoante (larva, orla); escrito a dobrar já o diz. A da mulher piora com isto
-  if (homem) s = s.replace(/r(?=[bcdfgjlmnpqstvzç])/gi, 'rr').replace(/pinguim/gi, 'pingoim').replace(/pinguins/gi, 'pingoins');
+  if (homem) s = s.replace(/r(?=[bcdfgjlmnpqstvzç])/gi, 'rr').replace(/pinguim/gi, 'pingoim').replace(/pinguins/gi, 'pingoins').replace(/desceu(?!\p{L})/giu, 'decêu');
   // daqui para baixo é letras.py: agudo = ˈ, circunflexo = ˌ, til fica, o resto cai
   let o = ''; for (const c of s.toLowerCase().replace(/ç/g, 's').replace(/[–—]/g, '-').replace(/…/g, '...').normalize('NFD')) o += c === '\u0301' ? 'ˈ' : c === '\u0302' ? 'ˌ' : c === '\u0303' || " !',-.:;?".includes(c) || (c >= 'a' && c <= 'z') ? c : /\s/.test(c) ? ' ' : '';
   return o.replace(/\s+/g, ' ').replace(/ (?=[,.;:?!])/g, '').replace(/,(?:\s*,)+/g, ',').replace(/,(?=[.;:?!])/g, '').trim(); }
