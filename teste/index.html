@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="178">
+<meta name="ld-web" content="179">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -3742,7 +3742,7 @@ const NV = {k:'', p:null, f:{}, id:0, c:new Map(), base:!A && /^https?:/.test(lo
 const nvBytes = () => vzNeu() === 'pt' ? 54e6 : 47e6;
 // ficheiro e versão: mudar a versão quando o ficheiro mudar, para os aparelhos o irem buscar outra vez
 const NVR = {js:'ort.wasm.min.js@1', mjs:'ort-wasm-simd-threaded.mjs@1', wasm:'ort-wasm-simd-threaded.wasm@1'};
-const NVF = {brm:{...NVR, cfg:'br.json@2', voz:'br-homem.onnx@1'}, brf:{...NVR, cfg:'br.json@2', voz:'br-mulher.onnx@1'}, pt:{...NVR, pro:'pt.js@1', cfg:'pt.json@1', voz:'pt.onnx@2'}};
+const NVF = {brm:{...NVR, cfg:'br.json@2', voz:'br-homem.onnx@2'}, brf:{...NVR, cfg:'br.json@2', voz:'br-mulher.onnx@1'}, pt:{...NVR, pro:'pt.js@1', cfg:'pt.json@1', voz:'pt.onnx@2'}};
 const nvTem = (k = vzNeu()) => !!k && localStorage.getItem('ld-voz-' + k) === JSON.stringify(NVF[k]);
 function nvEstado(t){ NV.st = t; const e = $('#rvoz .rvn span'); if (e && VZ.on) e.textContent = tr(t || vzNome()); }
 async function nvFicheiro(fv, prog){ try { const b = await epubGet('voz:' + fv); if (b) { prog(b.byteLength); return b; } } catch (e) {}
