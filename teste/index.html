@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; frame-src blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ld-web: versão desta página (subir a cada publicação). ld-native: versionCode mínimo da app Android que a consegue usar. -->
-<meta name="ld-web" content="188">
+<meta name="ld-web" content="189">
 <meta name="ld-native" content="88">
 <title>Leitura Diária</title>
 <meta name="claude:search" content="App social de leitura em português, ao estilo de um Goodreads moderno: biblioteca pessoal (quero ler, a ler, lidos), avaliações com estrelas e críticas, feed de atividade, conquistas, desafio anual, estatísticas, lembrete diário, exportação em PDF e recomendações de quem tem gostos parecidos. Visual de papel bege, castanho e verde.">
@@ -3774,6 +3774,14 @@ function nvTexto(s, pt, homem){
   // as vozes do Brasil nunca viram k, w, y nem ñ no treino: passam para letras que conhecem, como se dizem em português
   const KN = {shakespeare:'chêiquispir', washington:'uóchinton', york:'iórque', new:'niu', kate:'quêit', mary:'méri', harry:'rérri', henry:'rênri', whisky:'uísqui', kelly:'quéli', mike:'máique', walter:'válter', show:'chôu', shows:'chôus', kombi:'cômbi', wi:'uai', web:'uéb', okay:'oquêi', ok:'oquêi', site:'sáiti', sites:'sáitis', peso:'pêzo', pesos:'pêzos'};
   s = s.replace(/\p{L}+/gu, p => { const w = p.toLowerCase(); return Object.prototype.hasOwnProperty.call(KN, w) && (w !== 'new' || /new york/i.test(s)) ? KN[w] : !/[kwyñ]/.test(w) ? p : w.replace(/ñ/g, 'nh').replace(/sh/g, 'ch').replace(/th/g, 't').replace(/c?k+(?=[eiyéêí])/g, 'qu').replace(/c?k+/g, 'c').replace(/^w(?=a[gln])/, 'v').replace(/w/g, 'u').replace(/y/g, 'i'); });
+  // sem acento escrito, a mulher do Brasil fica a meio entre e/o aberto e fechado (endereço, preço, peço): o acento diz-lhe qual é. O homem já acerta
+  const VG = {}, sem = w => w.replace(/[éê]/g, 'e').replace(/[óô]/g, 'o'), HG = /^(começo|gosto|jogo|almoço|acordo|choro|socorro|esforço|peso|apelo|selo|gelo|governo|aperto|acerto|conserto|troco|rolo|emprego|sossego|tropeço|encosto|retorno)$/; 'aderêço bêrço têrço cabêlo camêlo castélo pesadêlo tornozêlo cotovêlo espêlho joêlho consêlho vermêlho vélho aparêlho coêlho segrêdo mêdo dêdo cêdo azêdo enrêdo brinquêdo rochêdo prêso acêso mêsa surprêsa defêsa cérto pérto desérto abérto espérto invérno inférno cadérno etérno modérno cervêja igrêja invéja bandêja lêtra nêgro alégre fébre prêto gavêta canêta planêta compléto néto objéto quiéto diréto projéto janéla panéla favéla véla estrêla téla céla novéla capéla amarélo bélo péle séte fésta florésta résto cêsta sêxta néve bréve guérra térra sérra pérna esquêrda cêrca rêde parêde vêrde sêco bonéca bibliotéca péça cabêça préssa proméssa convérsa travéssa espêsso péga léva espéra québra coméça atravéssa interéssa apérta acérta entérra fôgo ôlho ólhos ôvo óvos nôvo nóvos nóva pôvo póvos pôrto pórtos pórta môrto mórtos mórta tôrto córpos côrpo ôsso óssos pôço póços pescôço grôsso gróssos gróssa rôsto agôsto môço môça bôlso bôlsa bôlo bóla cólo sólo escóla melhór maiór piór fôrno môrno cachôrro môrro lôbo bôbo sôpa cópo córda gôrdo gôrda sôgro sógra cóbra óbra dôbro póbre tóque chóque fóco sôco bôca róça fôrça carróça rôxo côxa môsca tósse dôce espôsa rapôsa maripôsa bóta nóta gôta garôta garôto esgôto fóto pilôto remóto envelópe tôrre córre mórre sófre chóve vólta sólta móstra ólha jóga chóra rôxa bôlos bôlsos lôbos bôbos rôstos môços pescôços cachôrros garôtos pilôtos esgôtos acórda tóca'
+    .split(' ').forEach(w => { VG[sem(w)] = w; }); Object.keys(VG).forEach(k => { const v = VG[k]; if (!/s$/.test(k) && !VG[k + 's'] && !/ô.*o$/.test(v) && /[aeo]$/.test(k)) VG[k + 's'] = v + 's'; });
+  const tom = (w, a) => w.replace(/[eo](?=[^aeiou]+[aeiou]s?$)/, c => c === 'e' ? (a ? 'é' : 'ê') : a ? 'ó' : 'ô');
+  if (!homem) s = s.replace(/\p{L}+/gu, (p, i, all) => { const w = p.toLowerCase(); if (/[áéíóúâêôãõ]/.test(w)) return p; if (Object.prototype.hasOwnProperty.call(VG, w)) return VG[w];
+    if (HG.test(w)) { const antes = all.slice(0, i).toLowerCase(); return /(^|[^\p{L}])eu (?:(?:não|já|só|me|te|lhe|nunca|sempre|também) )*$/u.test(antes) ? tom(w, true) : /(^|[^\p{L}])(o|um|do|no|ao|pelo|num|seu|meu|teu|nosso|este|esse|aquele|deste|desse|neste|nesse|de|sem|com|em|por|todo|outro|mesmo|primeiro|último|bom|grande|novo) $/u.test(antes) ? tom(w) : p; }
+    if (/^(p|m|imp|desp)eço$/.test(w)) return tom(w, true); if (/.eços?$/.test(w)) return tom(w); if (/.{2}ecem?$/.test(w)) return w.replace(/ece(?=m?$)/, 'éce');
+    if (/.{3}ezas?$/.test(w) && !/prezas?$/.test(w)) return tom(w); if (/.{3}oso$/.test(w)) return tom(w); if (/.{3}os(?:os|as?)$/.test(w)) return tom(w, true); return p; });
   // o x tem quatro sons e o modelo engana-se: escreve-se já o som certo (z, s, cs ou ch)
   s = s.replace(/\p{L}*x\p{L}*/giu, p => p.toLowerCase()
     .replace(/^(ine|he|e|ê)x(?=h?[aeiouáéíóúâêôãõ])/, (m, a) => a + 'z').replace(/xc(?=[eiéíê])/g, 'ss').replace(/x(?=[bcdfgpqtv])/g, 's')
@@ -3785,12 +3793,19 @@ function nvTexto(s, pt, homem){
   // a voz do homem come o r antes de consoante (larva, orla); escrito a dobrar já o diz. A da mulher piora com isto
   if (homem) s = s.replace(/r(?=[bcdfgjlmnpqstvzç])/gi, 'rr').replace(/pinguim/gi, 'pingoim').replace(/pinguins/gi, 'pingoins').replace(/desceu(?!\p{L})/giu, 'decêu')
     .replace(/uos(?=[oa]s?(?!\p{L}))/giu, 'u os').replace(/u\u0301(?!\p{L})/giu, 'uu'); // luxuosas soava a «lucrosas», Capitu a «Capito»
+  // medido com um reconhecedor de sons: s entre vogais às vezes saía «ss» (vaso), ç saía «z» e, escrito ss, às vezes «ch» (cabeça).
+  // Por isso o s vai já como z e o ç começa uma sílaba à parte (cabê sa)
+  s = s.replace(/([aeiouáéíóúâêôãõ]\u0301?)s(?=[aeiouáéíóúâêôãõ])/giu, '$1z');
+  // a mulher abria o ô (móça), fechava o ê (indiriço), comia o al de almoço e o ê de mesa: ditongo ou sílaba à parte seguram a vogal
+  if (!homem) s = s.replace(/(?<!\p{L})al(?=m[oôó]ç)/giu, '-aul ').replace(/êç(?=o)/gi, 'eiç').replace(/ôç(?=a)/gi, 'ouç').replace(/(?<!\p{L})mêz(?=as?(?!\p{L}))/giu, 'mê z');
+  else s = s.replace(/(?<!\p{L})vaz(?=os?(?!\p{L}))/giu, 'va z'); // o homem dizia «vasso»
+  s = s.replace(/([aeiouáéíóúâêôãõ]\u0301?)ç(?=[aouáéíóúâêôãõ])/giu, '$1 s');
   // daqui para baixo é letras.py: agudo = ˈ, circunflexo = ˌ, til fica, o resto cai
   let o = ''; for (const c of s.toLowerCase().replace(/ç/g, 's').replace(/[–—]/g, '-').replace(/…/g, '...').normalize('NFD')) o += c === '\u0301' ? 'ˈ' : c === '\u0302' ? 'ˌ' : c === '\u0303' || " !',-.:;?".includes(c) || (c >= 'a' && c <= 'z') ? c : /\s/.test(c) ? ' ' : '';
   return o.replace(/\s+/g, ' ').replace(/ (?=[,.;:?!])/g, '').replace(/,(?:\s*,)+/g, ',').replace(/,(?=[.;:?!])/g, '').trim(); }
 function nvWorker(){ let ses, cfg, q = [], busy = false;
   const say = async m => { const map = cfg.phoneme_id_map, ids = [...map['^'], ...map['_']]; for (const c of nvTexto(m.text, !!self.PronunciaPT, m.g === 'm')) if (map[c]) ids.push(...map[c], ...map['_']); ids.push(...map['$']);
-    const br = !self.PronunciaPT && m.g === 'm', I = br ? {noise_scale:.5, length_scale:1.1, noise_w:.6} : cfg.inference, f = {input:new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]), input_lengths:new ort.Tensor('int64', BigInt64Array.of(BigInt(ids.length)), [1]), scales:new ort.Tensor('float32', Float32Array.of(I.noise_scale, I.length_scale / m.r, I.noise_w), [3])};
+    const br = !self.PronunciaPT && m.g === 'm', I = br ? {noise_scale:.5, length_scale:1.1, noise_w:.6} : !self.PronunciaPT ? {noise_scale:.4, length_scale:1, noise_w:.5} : cfg.inference, f = {input:new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]), input_lengths:new ort.Tensor('int64', BigInt64Array.of(BigInt(ids.length)), [1]), scales:new ort.Tensor('float32', Float32Array.of(I.noise_scale, I.length_scale / m.r, I.noise_w), [3])};
     if (cfg.speaker_id_map) f.sid = new ort.Tensor('int64', BigInt64Array.of(BigInt(cfg.speaker_id_map[m.g === 'm' ? 'homem' : 'mulher'])), [1]); // as do Brasil são um ficheiro por voz, sem sid
     const x = (await ses.run(f))[ses.outputNames[0]].data, sr = cfg.audio.sample_rate, fim = /[.?!…:]["»”’)\]]*$/.test(m.text) ? .35 : .12, N = x.length + Math.round(sr * fim / m.r), b = new ArrayBuffer(44 + N * 2), d = new DataView(b), t = (p, s) => { for (let i = 0; i < 4; i++) d.setUint8(p + i, s.charCodeAt(i)); };
     t(0, 'RIFF'); d.setUint32(4, 36 + N * 2, true); t(8, 'WAVE'); t(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); t(36, 'data'); d.setUint32(40, N * 2, true);
